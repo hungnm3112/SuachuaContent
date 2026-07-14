@@ -1,0 +1,10 @@
+{
+  "name": "suachua-content",
+  "version": "1.0.0",
+  "description": "Content checker root",
+  "scripts": {
+    "dev": "npm run dev --prefix server",
+    "install-server": "npm install --prefix server",
+    "start": "npm start --prefix server"
+  }
+}

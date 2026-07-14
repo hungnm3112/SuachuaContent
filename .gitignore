@@ -1,0 +1,7 @@
+node_modules/
+.env
+*.tar.gz
+*.sql
+backup_temp/
+server/node_modules/
+.vscode/
