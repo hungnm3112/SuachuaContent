@@ -1,0 +1,47 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+$TTL 3600
+@       IN      SOA     ns1.template.com.      hostmaster.congngheso.vn. (
+                                                2024122306
+                                                3600
+                                                3600
+                                                1209600
+                                                86400 )
+
+congngheso.vn.	3600	IN	NS	ns1.template.com.
+congngheso.vn.	3600	IN	NS	ns2.template.com.
+
+avatar	3600	IN	A	45.117.80.244
+congngheso.vn.	3600	IN	A	45.117.80.244
+ftp	3600	IN	A	45.117.80.244
+mail	3600	IN	A	45.117.80.244
+pop	3600	IN	A	45.117.80.244
+smtp	3600	IN	A	45.117.80.244
+vip	3600	IN	A	45.117.80.244
+www	3600	IN	A	45.117.80.244
+www.avatar	3600	IN	A	45.117.80.244
+www.vip	3600	IN	A	45.117.80.244
+
+congngheso.vn.	3600	IN	MX	10 mail
+
+
+
+congngheso.vn.	3600	IN	TXT	"v=spf1 a mx ip4:176.99.3.34 ~all"
+
+
+
+
+
+
+

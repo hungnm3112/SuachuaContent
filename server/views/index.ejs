@@ -223,65 +223,26 @@
         <h1>
             Content Checker
             <a href="/" class="btn-reset" title="Xóa tất cả bộ lọc" style="background-color: #e74c3c;"><i class="fas fa-sync-alt"></i> Reset Filter</a>
-            <a href="/export<%= activeKeyword ? '?keyword=' + encodeURIComponent(activeKeyword) : (activeGroup ? '?group=' + activeGroup : '') %>" target="_blank" class="btn-reset" style="background-color: #27ae60;"><i class="fas fa-file-excel"></i> Xuất Excel</a>
+            <a href="/export" target="_blank" class="btn-reset" style="background-color: #27ae60;"><i class="fas fa-file-excel"></i> Xuất Excel</a>
+            <a href="/preview" target="_blank" class="btn-reset" style="background-color: #8e44ad;"><i class="fas fa-eye"></i> Preview Thay Thế</a>
         </h1>
         <p>Tìm kiếm các bài viết chứa từ khóa bị cấm</p>
     </div>
     
     <div class="container">
         <div class="info-panel">
-            <div class="summary-card">
-                <span class="total-count">Tổng số bài viết tìm thấy: <strong><%= totalRecords %></strong></span>
-                <% if (activeKeyword) { %>
-                    <span class="filter-status">Đang lọc theo từ khóa: <strong><%= activeKeyword === 'X_NHAT' ? '... nhất' : activeKeyword %></strong></span>
-                <% } else if (activeGroup) { %>
-                    <span class="filter-status">Đang lọc theo nhóm: <strong><%= activeGroup %></strong></span>
-                <% } else { %>
-                    <span class="filter-status">Đang hiển thị tất cả các lỗi</span>
-                <% } %>
+            <div class="summary-card" style="display: flex; flex-direction: column; gap: 10px;">
+                <div style="display: flex; align-items: center; gap: 15px;">
+                    <span class="total-count">Tổng số bài còn lỗi: <strong id="stat-articles"><i class="fas fa-spinner fa-spin"></i> Đang phân tích...</strong></span>
+                    <span class="total-count" style="color: #e74c3c;">Số ngữ cảnh cần sửa: <strong id="stat-contexts"><i class="fas fa-spinner fa-spin"></i></strong></span>
+                    <span class="filter-status">Đang hiển thị các lỗi dựa trên File Excel (Đã loại trừ 'BỎ QUA')</span>
+                </div>
+                <div style="font-size: 13px; color: #7f8c8d; max-height: 40px; overflow-y: auto; background: #f8f9fa; padding: 5px 10px; border-radius: 4px; border: 1px solid #eee;">
+                    <strong>Danh sách ID lỗi:</strong> <span id="stat-ids">Đang thống kê...</span>
+                </div>
             </div>
             
-            <div class="keyword-groups">
-                <!-- Group 1 -->
-                <div class="group">
-                    <h4>
-                        Nhóm 1 - Cấm tuyệt đối (Có trong luật)
-                        <a href="/?group=group1" class="btn-filter-group <%= activeGroup === 'group1' ? 'active' : '' %>">Lọc cả nhóm</a>
-                    </h4>
-                    <div class="tags">
-                        <% keywordsData.group1.forEach(function(kw) { %>
-                            <a href="/?keyword=<%= encodeURIComponent(kw) %>" class="tag <%= activeKeyword === kw ? 'active' : '' %>"><%= kw %></a>
-                        <% }); %>
-                        <a href="/?keyword=X_NHAT" class="tag regex-tag <%= activeKeyword === 'X_NHAT' ? 'active' : '' %>" title="Ghép 'X nhất' với tính từ bất kỳ (nhanh nhất, rẻ nhất, uy tín nhất…)">... nhất (Bất kỳ từ nào đi kèm "nhất")</a>
-                    </div>
-                </div>
-
-                <!-- Group 2a -->
-                <div class="group">
-                    <h4>
-                        Nhóm 2a - Đã có case/phân tích vi phạm
-                        <a href="/?group=group2a" class="btn-filter-group <%= activeGroup === 'group2a' ? 'active' : '' %>">Lọc cả nhóm</a>
-                    </h4>
-                    <div class="tags">
-                        <% keywordsData.group2a.forEach(function(kw) { %>
-                            <a href="/?keyword=<%= encodeURIComponent(kw) %>" class="tag <%= activeKeyword === kw ? 'active' : '' %>"><%= kw %></a>
-                        <% }); %>
-                    </div>
-                </div>
-
-                <!-- Group 2b -->
-                <div class="group">
-                    <h4>
-                        Nhóm 2b - Rủi ro theo nguyên tắc
-                        <a href="/?group=group2b" class="btn-filter-group <%= activeGroup === 'group2b' ? 'active' : '' %>">Lọc cả nhóm</a>
-                    </h4>
-                    <div class="tags">
-                        <% keywordsData.group2b.forEach(function(kw) { %>
-                            <a href="/?keyword=<%= encodeURIComponent(kw) %>" class="tag <%= activeKeyword === kw ? 'active' : '' %>"><%= kw %></a>
-                        <% }); %>
-                    </div>
-                </div>
-            </div>
+            <!-- Keyword UI removed since it is now purely Excel-driven -->
         </div>
 
         <% if (articles.length === 0) { %>
@@ -342,16 +303,47 @@
         <% if (currentPage > 1 || hasNextPage) { %>
             <div class="pagination">
                 <% if (currentPage > 1) { %>
-                    <a href="/?page=<%= currentPage - 1 %><%= activeKeyword ? '&keyword=' + encodeURIComponent(activeKeyword) : '' %><%= activeGroup ? '&group=' + activeGroup : '' %>" class="btn-page">« Trang trước</a>
+                    <a href="/?page=<%= currentPage - 1 %>" class="btn-page">« Trang trước</a>
                 <% } %>
                 
                 <span class="page-info">Trang <%= currentPage %> <%= hasNextPage ? '...' : '' %></span>
                 
                 <% if (hasNextPage) { %>
-                    <a href="/?page=<%= currentPage + 1 %><%= activeKeyword ? '&keyword=' + encodeURIComponent(activeKeyword) : '' %><%= activeGroup ? '&group=' + activeGroup : '' %>" class="btn-page">Trang tiếp »</a>
+                    <a href="/?page=<%= currentPage + 1 %>" class="btn-page">Trang tiếp »</a>
                 <% } %>
             </div>
         <% } %>
     </div>
+    
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            const currentParams = new URLSearchParams(window.location.search);
+            let url = '/api/scan-stats';
+            if (currentParams.toString()) {
+                url += '?' + currentParams.toString();
+            }
+            
+            fetch(url)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.error) {
+                        document.getElementById('stat-articles').innerHTML = `<span style="color:red">Lỗi tải dữ liệu</span>`;
+                        document.getElementById('stat-contexts').innerHTML = `<span style="color:red">Lỗi tải dữ liệu</span>`;
+                        document.getElementById('stat-ids').innerHTML = `Lỗi: ${data.error}`;
+                        return;
+                    }
+                    document.getElementById('stat-articles').innerHTML = data.totalArticlesWithError;
+                    document.getElementById('stat-contexts').innerHTML = data.totalContextsToFix;
+                    document.getElementById('stat-ids').innerHTML = data.articleIds.length > 0 
+                        ? data.articleIds.join(', ') 
+                        : "Không có lỗi nào.";
+                })
+                .catch(err => {
+                    document.getElementById('stat-articles').innerHTML = `<span style="color:red">Không kết nối được</span>`;
+                    document.getElementById('stat-contexts').innerHTML = `<span style="color:red">Không kết nối được</span>`;
+                    document.getElementById('stat-ids').innerHTML = `Lỗi mạng...`;
+                });
+        });
+    </script>
 </body>
 </html>

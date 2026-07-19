@@ -1,11 +1,8 @@
 {
   "group1": [
-    "Nhất",
-    "Best",
-    "Duy nhất",
-    "Only",
-    "Tốt nhất",
-    "The Best",
+    "Nhất",    
+    "Duy nhất",    
+    "Tốt nhất",    
     "Số một",
     "Số 1",
     "Top 1",
@@ -28,5 +25,17 @@
     "Độc quyền",
     "Chưa từng có",
     "Có một không hai"
+  ],
+  "whitelist": [
+    "gần nhất",
+    "mới nhất",
+    "sớm nhất",
+    "muộn nhất",
+    "ít nhất",
+    "nhiều nhất",
+    "nhỏ nhất",
+    "chi tiết nhất",
+    "đầy đủ nhất",
+    "chính xác nhất"
   ]
 }
