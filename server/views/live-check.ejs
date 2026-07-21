@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Content Checker - SSE Batch Scan</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #333;
+            background-color: #f5f7fa;
+            margin: 0;
+            padding: 0;
+        }
+        .header {
+            background-color: #2c3e50;
+            padding: 20px;
+            color: white;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+        }
+        .header p {
+            margin: 5px 0 0;
+            color: #bdc3c7;
+        }
+        .container {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 30px 20px;
+        }
+        .btn-reset {
+            display: inline-block;
+            background: #95a5a6;
+            color: white;
+            text-decoration: none;
+            padding: 8px 15px;
+            border-radius: 4px;
+            font-size: 14px;
+            margin-left: 10px;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-reset:hover {
+            opacity: 0.9;
+        }
+        .btn-page {
+            background: #3498db;
+            color: white;
+            text-decoration: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            font-size: 15px;
+            transition: background 0.2s;
+            cursor: pointer;
+            border: none;
+        }
+        .btn-page:hover {
+            background: #2980b9;
+        }
+        
+        /* Progress Bar */
+        .progress-container {
+            width: 100%;
+            background-color: #ecf0f1;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            overflow: hidden;
+            height: 20px;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .progress-bar {
+            height: 100%;
+            background-color: #27ae60;
+            width: 0%;
+            transition: width 0.3s ease;
+        }
+        
+        /* Card Styles */
+        .article-card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+            border-left: 4px solid #e74c3c;
+            animation: slideIn 0.3s ease-out forwards;
+        }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .article-card h3 {
+            margin: 0 0 10px 0;
+            font-size: 20px;
+            color: #2c3e50;
+        }
+        .article-meta {
+            font-size: 13px;
+            color: #7f8c8d;
+            margin-bottom: 15px;
+        }
+        .snippet-group {
+            margin-bottom: 10px;
+        }
+        .highlight {
+            background-color: #ffeaa7;
+            color: #d63031;
+            font-weight: bold;
+            padding: 0 2px;
+            border-radius: 2px;
+            text-decoration: underline;
+        }
+        .no-data {
+            text-align: center;
+            padding: 50px;
+            background: white;
+            border-radius: 8px;
+            color: #27ae60;
+            font-size: 18px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>
+            Live Web Checker
+            <a href="/?table=<%= currentTable %>" class="btn-reset" style="background-color: #34495e;"><i class="fas fa-database"></i> Trở về Quét Database</a>
+        </h1>
+        <div style="margin-top: 15px;">
+            <form id="tableForm" method="GET" action="/live-check">
+                <label for="tableSelect" style="color: #ecf0f1; margin-right: 10px;">Chọn bảng kiểm tra:</label>
+                <select id="tableSelect" name="table" onchange="document.getElementById('tableForm').submit()" style="padding: 5px; border-radius: 4px;">
+                    <option value="fs_news" <%= currentTable === 'fs_news' ? 'selected' : '' %>>Tin tức (fs_news)</option>
+                    <option value="fs_contents" <%= currentTable === 'fs_contents' ? 'selected' : '' %>>Nội dung tĩnh (fs_contents)</option>
+                </select>
+            </form>
+        </div>
+        <p>Quét Real-time toàn bộ bài viết (HTTP Streaming) để đối soát vi phạm</p>
+    </div>
+    
+    <div class="container">
+        <div style="text-align: center; margin-bottom: 40px; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05);">
+            <button id="btnScan" class="btn-page" style="font-size: 18px; padding: 15px 30px; background-color: #e74c3c;">
+                <i class="fas fa-bolt"></i> Bắt đầu Quét Toàn Bộ 9000+ Bài Viết
+            </button>
+            
+            <div id="loading" style="display:none; padding: 20px; text-align: left; background: #fdf2e9; border: 1px solid #e67e22; border-radius: 8px; margin-top: 15px;">
+                <div style="display: flex; align-items: center; margin-bottom: 15px;">
+                    <i class="fas fa-circle-notch fa-spin" style="font-size: 24px; color: #d35400; margin-right: 15px;"></i>
+                    <h3 style="margin: 0; color: #d35400;">Đang quét dữ liệu từ Web thực tế...</h3>
+                </div>
+                
+                <div class="progress-container">
+                    <div id="progressBar" class="progress-bar"></div>
+                </div>
+                
+                <div style="display: flex; justify-content: space-between; font-size: 14px; color: #34495e; font-weight: bold;">
+                    <span id="progressText">Tiến độ: 0 / 0 bài</span>
+                    <span id="errorCountText" style="color: #e74c3c;">Số bài lỗi phát hiện: 0</span>
+                </div>
+                <div id="currentUrlText" style="font-size: 13px; color: #7f8c8d; margin-top: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                    Đang khởi tạo kết nối Server...
+                </div>
+            </div>
+        </div>
+
+        <div id="resultsContainer">
+            <!-- Headers and cards will be injected here -->
+        </div>
+    </div>
+
+    <script>
+        let eventSource = null;
+
+        document.getElementById('btnScan').addEventListener('click', () => {
+            const btn = document.getElementById('btnScan');
+            const loading = document.getElementById('loading');
+            const container = document.getElementById('resultsContainer');
+            
+            // UI elements for progress
+            const progressBar = document.getElementById('progressBar');
+            const progressText = document.getElementById('progressText');
+            const currentUrlText = document.getElementById('currentUrlText');
+            const errorCountText = document.getElementById('errorCountText');
+            
+            // Reset UI
+            btn.style.display = 'none';
+            loading.style.display = 'block';
+            container.innerHTML = `<h2 id="resultTitle" style="color: #c0392b; margin-bottom: 20px; border-bottom: 2px solid #e74c3c; padding-bottom: 10px; display:none;">Kết quả phát hiện lỗi (Live Stream):</h2><div id="cardsWrapper"></div>`;
+            
+            const cardsWrapper = document.getElementById('cardsWrapper');
+            const resultTitle = document.getElementById('resultTitle');
+            
+            progressBar.style.width = '0%';
+            progressText.innerText = 'Tiến độ: 0 / ? bài';
+            currentUrlText.innerText = 'Đang chờ Server phân tích danh sách...';
+            errorCountText.innerText = 'Số bài lỗi phát hiện: 0';
+            
+            let totalErrors = 0;
+            
+            if (eventSource) {
+                eventSource.close();
+            }
+            
+            // Start SSE connection
+            const currentParams = new URLSearchParams(window.location.search);
+            let sseUrl = '/api/live-check-stream';
+            if (currentParams.toString()) {
+                sseUrl += '?' + currentParams.toString();
+            }
+            eventSource = new EventSource(sseUrl);
+            
+            eventSource.addEventListener('start', (e) => {
+                const data = JSON.parse(e.data);
+                progressText.innerText = `Tiến độ: 0 / ${data.total} bài`;
+            });
+            
+            eventSource.addEventListener('progress', (e) => {
+                const data = JSON.parse(e.data);
+                const percent = Math.min(100, Math.round((data.processed / data.total) * 100));
+                
+                progressBar.style.width = percent + '%';
+                progressText.innerText = `Tiến độ: ${data.processed} / ${data.total} bài (${percent}%)`;
+                currentUrlText.innerText = `Đang tải: ${data.currentUrl || '...'}`;
+            });
+            
+            eventSource.addEventListener('error_found', (e) => {
+                const articles = JSON.parse(e.data);
+                totalErrors += articles.length;
+                errorCountText.innerText = `Số bài lỗi phát hiện: ${totalErrors}`;
+                resultTitle.style.display = 'block';
+                
+                let newHtml = '';
+                articles.forEach(article => {
+                    newHtml += `<div class="article-card">
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 15px;">
+                            <h3 style="margin-top: 0; flex: 1;">
+                                <span class="article-id" style="background:#3498db; color:white; padding:3px 8px; border-radius:4px; font-size:12px; margin-right:10px; vertical-align: middle;">#${article.id}</span> 
+                                <a href="${article.url}" target="_blank" style="text-decoration: none; color: inherit;">
+                                    ${article.title_html || article.dbTitle || ''}
+                                </a>
+                            </h3>
+                            <div style="display: flex; gap: 10px; flex-shrink: 0; padding-top: 2px;">
+                                <a href="${article.url}" target="_blank" class="btn-page" style="text-decoration: none; padding: 5px 12px; font-size: 0.9em; background-color: #3498db;"><i class="fas fa-eye"></i> View</a>
+                                <a href="https://suachualaptop24h.com/admin_suachualaptop3fwA/index.php?module=<%= currentTable === 'fs_contents' ? 'contents' : 'news' %>&view=<%= currentTable === 'fs_contents' ? 'contents' : 'news' %>&task=edit&id=${article.id}&page=1" target="_blank" class="btn-page" style="text-decoration: none; padding: 5px 12px; font-size: 0.9em; background-color: #f39c12;"><i class="fas fa-edit"></i> Edit</a>
+                            </div>
+                        </div>
+                        <div class="article-meta">
+                            <span><i class="far fa-calendar-alt"></i> Ngày tạo: ${article.created_date}</span>
+                        </div>
+                        <div class="article-content">`;
+                    
+                    if (article.title_snippets && article.title_snippets.length > 0) {
+                        newHtml += `
+                            <div class="snippet-group">
+                                <strong style="color: #666; font-size: 0.9em;"><i class="fas fa-heading"></i> Lỗi trong Tiêu đề (H1 / Title):</strong>
+                                <ul style="list-style-type: disc; margin-left: 20px; color: #444; font-size: 0.95em;">
+                                    ${article.title_snippets.map(snippet => `<li style="margin-bottom: 4px;">${snippet.html}</li>`).join('')}
+                                </ul>
+                            </div>`;
+                    }
+
+                    if (article.summary_snippets && article.summary_snippets.length > 0) {
+                        newHtml += `
+                            <div class="snippet-group">
+                                <strong style="color: #666; font-size: 0.9em;"><i class="fas fa-align-left"></i> Lỗi trong Mô tả (Summary):</strong>
+                                <ul style="list-style-type: disc; margin-left: 20px; color: #444; font-size: 0.95em;">
+                                    ${article.summary_snippets.map(snippet => `<li style="margin-bottom: 4px;">${snippet.html}</li>`).join('')}
+                                </ul>
+                            </div>`;
+                    }
+
+                    if (article.content_snippets && article.content_snippets.length > 0) {
+                        newHtml += `
+                            <div class="snippet-group">
+                                <strong style="color: #666; font-size: 0.9em;"><i class="fas fa-file-alt"></i> Lỗi trong Nội dung (Content):</strong>
+                                <ul style="list-style-type: disc; margin-left: 20px; color: #444; font-size: 0.95em;">
+                                    ${article.content_snippets.map(snippet => `<li style="margin-bottom: 4px;">${snippet.html}</li>`).join('')}
+                                </ul>
+                            </div>`;
+                    }
+                    
+                    newHtml += `</div></div>`;
+                });
+                
+                // Prepend cards so newest errors appear at the top
+                cardsWrapper.insertAdjacentHTML('afterbegin', newHtml);
+            });
+            
+            eventSource.addEventListener('done', (e) => {
+                const data = JSON.parse(e.data);
+                
+                loading.style.display = 'none';
+                btn.style.display = 'inline-block';
+                btn.innerHTML = '<i class="fas fa-check"></i> Đã quét hoàn tất. Quét lại?';
+                eventSource.close();
+                
+                if (data.totalErrors === 0) {
+                    container.innerHTML = `<div class="no-data"><i class="fas fa-check-circle" style="font-size: 24px;"></i><br><br>Tuyệt vời! Toàn bộ ${data.totalProcessed} bài viết trên web thực tế KHÔNG CÓ LỖI TỪ KHÓA NÀO.</div>`;
+                }
+            });
+            
+            eventSource.addEventListener('error', (e) => {
+                // If it's a fatal error or connection dropped
+                loading.style.display = 'none';
+                btn.style.display = 'inline-block';
+                btn.innerHTML = '<i class="fas fa-redo"></i> Tiếp tục quét (Bị lỗi mạng)';
+                
+                let msg = "Kết nối đến server bị ngắt (Timeout hoặc Server sập). Hãy bấm thử lại.";
+                try {
+                    const parsed = JSON.parse(e.data);
+                    if(parsed && parsed.message) msg = parsed.message;
+                } catch(err) {}
+                
+                container.insertAdjacentHTML('afterbegin', `<div class="no-data" style="color:#e74c3c; padding: 20px; margin-bottom: 20px;"><i class="fas fa-wifi"></i> Cảnh báo: ${msg}</div>`);
+                
+                eventSource.close();
+            });
+        });
+    </script>
+</body>
+</html>

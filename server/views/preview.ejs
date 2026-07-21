@@ -182,8 +182,17 @@
     <div class="header">
         <h1>
             Preview Thay Thế Nội Dung
-            <a href="/" class="btn-home">« Về Trang Chủ</a>
+            <a href="/?table=<%= currentTable %>" class="btn-home">« Về Trang Chủ</a>
         </h1>
+        <div style="margin-top: 15px;">
+            <form id="tableForm" method="GET" action="/preview">
+                <label for="tableSelect" style="color: #ecf0f1; margin-right: 10px;">Chọn bảng kiểm tra:</label>
+                <select id="tableSelect" name="table" onchange="document.getElementById('tableForm').submit()" style="padding: 5px; border-radius: 4px;">
+                    <option value="fs_news" <%= currentTable === 'fs_news' ? 'selected' : '' %>>Tin tức (fs_news)</option>
+                    <option value="fs_contents" <%= currentTable === 'fs_contents' ? 'selected' : '' %>>Nội dung tĩnh (fs_contents)</option>
+                </select>
+            </form>
+        </div>
         <p>Danh sách các bài viết sẽ được sửa đổi bởi thuật toán dựa trên file Excel.</p>
     </div>
     
@@ -260,13 +269,13 @@
 
         <div class="pagination">
             <% if (currentPage > 1) { %>
-                <a href="/preview?page=<%= currentPage - 1 %>" class="btn-page">« Trang trước</a>
+                <a href="/preview?page=<%= currentPage - 1 %>&table=<%= currentTable %>" class="btn-page">« Trang trước</a>
             <% } %>
             
             <span class="page-info">Trang <%= currentPage %> <%= hasNextPage ? '...' : '' %></span>
             
             <% if (hasNextPage) { %>
-                <a href="/preview?page=<%= currentPage + 1 %>" class="btn-page">Trang tiếp »</a>
+                <a href="/preview?page=<%= currentPage + 1 %>&table=<%= currentTable %>" class="btn-page">Trang tiếp »</a>
             <% } %>
         </div>
     </div>

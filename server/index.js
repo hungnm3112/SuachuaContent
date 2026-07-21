@@ -5,6 +5,8 @@ const fs = require('fs');
 const ExcelJS = require('exceljs');
 const xlsx = require('xlsx');
 const he = require('he');
+const { chromium } = require('playwright');
+const cheerio = require('cheerio');
 require('dotenv').config({ path: path.join(__dirname, '../.env') });
 
 const app = express();
@@ -188,11 +190,47 @@ function extractMatchSnippets(htmlText) {
     return snippets;
 }
 
+function getTableConfig(tableParam) {
+    const table = tableParam === 'fs_contents' ? 'fs_contents' : 'fs_news';
+    const whereClause = table === 'fs_contents' 
+        ? "published = 1" 
+        : "published = 1 AND (redirect IS NULL OR redirect = '')";
+    return { table, whereClause };
+}
+
+function getArticleUrl(row, table) {
+    if (table === 'fs_contents') {
+        return `https://suachualaptop24h.com/ct-${row.alias}.html`;
+    } else {
+        const cat = row.category_alias || 'tin-tuc';
+        const tAlias = row.alias || 'bai-viet';
+        return `https://suachualaptop24h.com/${cat}/${tAlias}-n${row.id}.html`;
+    }
+}
+
+function getEditUrl(row, table) {
+    if (table === 'fs_contents') {
+        return `https://suachualaptop24h.com/admin_suachualaptop3fwA/index.php?module=contents&view=contents&task=edit&id=${row.id}&page=1`;
+    } else {
+        return `https://suachualaptop24h.com/admin_suachualaptop3fwA/index.php?module=news&view=news&task=edit&id=${row.id}&page=1`;
+    }
+}
+
+function getCreatedDate(row) {
+    if (typeof row.created_time === 'object' && row.created_time instanceof Date) {
+        return row.created_time.toLocaleString('vi-VN');
+    }
+    return new Date(row.created_time * 1000).toLocaleString('vi-VN');
+}
+
+
 app.get('/', async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
     const limit = 10;
     const requiredValidCount = page * limit;
+    
+    const { table, whereClause } = getTableConfig(req.query.table);
     
     const connection = await mysql.createConnection(dbConfig);
     
@@ -206,8 +244,8 @@ app.get('/', async (req, res) => {
     while (validArticles.length <= requiredValidCount) {
         const sql = `
           SELECT id, title, summary, content, category_alias, alias, created_time 
-          FROM fs_news 
-          WHERE published = 1 AND (redirect IS NULL OR redirect = '')
+          FROM ${table} 
+          WHERE ${whereClause}
           ORDER BY created_time DESC 
           LIMIT ? OFFSET ?
         `;
@@ -245,9 +283,7 @@ app.get('/', async (req, res) => {
     const articles = paginatedRows.map(row => {
         const title_html = highlightText(row.title);
         
-        const cat = row.category_alias || 'tin-tuc';
-        const tAlias = row.alias || 'bai-viet';
-        const url = `https://suachualaptop24h.com/${cat}/${tAlias}-n${row.id}.html`;
+        const url = getArticleUrl(row, table);
         
         return {
             id: row.id,
@@ -255,7 +291,7 @@ app.get('/', async (req, res) => {
             title_html,
             summary_snippets: extractMatchSnippets(row.summary),
             content_snippets: extractMatchSnippets(row.content),
-            created_date: new Date(row.created_time * 1000).toLocaleString('vi-VN')
+            created_date: getCreatedDate(row)
         };
     });
     
@@ -263,7 +299,8 @@ app.get('/', async (req, res) => {
         articles,
         currentPage: page,
         hasNextPage: hasMore,
-        totalRecords: "Đang tải (Chế độ Chunking)"
+        totalRecords: "Đang tải (Chế độ Chunking)",
+        currentTable: table
     });
     
   } catch (error) {
@@ -275,8 +312,9 @@ app.get('/', async (req, res) => {
 // Thống kê toàn bộ lỗi
 app.get('/api/scan-stats', async (req, res) => {
     try {
+        const { table, whereClause } = getTableConfig(req.query.table);
         const connection = await mysql.createConnection(dbConfig);
-        const [rows] = await connection.query('SELECT id, title, summary, content FROM fs_news');
+        const [rows] = await connection.query(`SELECT id, title, summary, content FROM ${table} WHERE ${whereClause}`);
         await connection.end();
 
         let totalArticlesWithError = 0;
@@ -317,6 +355,8 @@ app.get('/preview', async (req, res) => {
     const limit = 10;
     const requiredValidCount = page * limit;
     
+    const { table, whereClause } = getTableConfig(req.query.table);
+    
     const connection = await mysql.createConnection(dbConfig);
     
     let validArticles = [];
@@ -327,7 +367,8 @@ app.get('/preview', async (req, res) => {
     while (validArticles.length <= requiredValidCount) {
         const sql = `
           SELECT id, title, summary, content, category_alias, alias, created_time 
-          FROM fs_news 
+          FROM ${table} 
+          WHERE ${whereClause}
           ORDER BY created_time DESC 
           LIMIT ? OFFSET ?
         `;
@@ -416,9 +457,7 @@ app.get('/preview', async (req, res) => {
             }
 
             if (isChanged) {
-                const cat = row.category_alias || 'tin-tuc';
-                const tAlias = row.alias || 'bai-viet';
-                const url = `https://suachualaptop24h.com/${cat}/${tAlias}-n${row.id}.html`;
+                const url = getArticleUrl(row, table);
                 
                 // Helper to extract snippets for Content
                 const extractSnippets = (originalText, appliedRules) => {
@@ -497,7 +536,7 @@ app.get('/preview', async (req, res) => {
                 validArticles.push({
                     id: row.id,
                     url,
-                    created_date: new Date(row.created_time * 1000).toLocaleString('vi-VN'),
+                    created_date: getCreatedDate(row),
                     appliedRules,
                     titleChanges: escapeAndHighlight(row.title || '', newTitle, appliedRules),
                     summaryChanges: escapeAndHighlight(row.summary || '', newSummary, appliedRules),
@@ -525,7 +564,8 @@ app.get('/preview', async (req, res) => {
     res.render('preview', {
         articles: paginatedRows,
         currentPage: page,
-        hasNextPage: hasMore
+        hasNextPage: hasMore,
+        currentTable: table
     });
     
   } catch (error) {
@@ -540,6 +580,8 @@ app.get('/export', async (req, res) => {
     const activeGroup = req.query.group || null;
     
     const connection = await mysql.createConnection(dbConfig);
+    
+    const { table, whereClause: baseWhere } = getTableConfig(req.query.table);
     
     let keywordsToSearch = [];
     if (activeKeyword) {
@@ -565,7 +607,7 @@ app.get('/export', async (req, res) => {
         queryParams.push(`%${sqlKw}%`, `%${sqlKw}%`, `%${sqlKw}%`);
     });
     
-    let whereClause = conditions.length > 0 ? `WHERE (${conditions.join(' OR ')}) AND published = 1 AND (redirect IS NULL OR redirect = '')` : `WHERE 0 = 1`;
+    let whereClause = conditions.length > 0 ? `WHERE (${conditions.join(' OR ')}) AND ${baseWhere}` : `WHERE 0 = 1`;
     
     let validArticles = [];
     let currentOffset = 0;
@@ -575,7 +617,7 @@ app.get('/export', async (req, res) => {
     while (true) {
         const sql = `
           SELECT id, title, summary, content, category_alias, alias, created_time 
-          FROM fs_news 
+          FROM ${table} 
           ${whereClause} 
           ORDER BY created_time DESC 
           LIMIT ? OFFSET ?
@@ -638,10 +680,8 @@ app.get('/export', async (req, res) => {
     worksheet.getRow(1).font = { bold: true };
 
     validArticles.forEach(row => {
-        const cat = row.category_alias || 'tin-tuc';
-        const tAlias = row.alias || 'bai-viet';
-        const url = `https://suachualaptop24h.com/${cat}/${tAlias}-n${row.id}.html`;
-        const editUrl = `https://suachualaptop24h.com/admin_suachualaptop3fwA/index.php?module=news&view=news&task=edit&id=${row.id}&page=1`;
+        const url = getArticleUrl(row, table);
+        const editUrl = getEditUrl(row, table);
         
         const summarySnippets = extractMatchSnippets(row.summary, keywordsToSearch);
         const contentSnippets = extractMatchSnippets(row.content, keywordsToSearch);
@@ -701,7 +741,7 @@ app.get('/export', async (req, res) => {
                 id: row.id,
                 category: row.category_alias,
                 title: he.decode(row.title),
-                created: new Date(row.created_time * 1000).toLocaleString('vi-VN'),
+                created: getCreatedDate(row),
                 url: { text: url, hyperlink: url },
                 editUrl: { text: editUrl, hyperlink: editUrl }
             });
@@ -711,7 +751,7 @@ app.get('/export', async (req, res) => {
                     id: row.id,
                     category: row.category_alias,
                     title: he.decode(row.title),
-                    created: new Date(row.created_time * 1000).toLocaleString('vi-VN'),
+                    created: getCreatedDate(row),
                     url: { text: url, hyperlink: url },
                     editUrl: { text: editUrl, hyperlink: editUrl }
                 });
@@ -771,6 +811,122 @@ app.get('/export', async (req, res) => {
     console.error('Error exporting:', error);
     res.status(500).send('Đã xảy ra lỗi khi xuất file');
   }
+});
+
+app.get('/live-check', (req, res) => {
+    res.render('live-check', { currentTable: req.query.table || 'fs_news' });
+});
+
+app.get('/api/live-check-stream', async (req, res) => {
+    // 1. Setup SSE headers
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+    res.flushHeaders();
+
+    const sendEvent = (event, data) => {
+        res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    };
+
+    try {
+        const { table, whereClause } = getTableConfig(req.query.table);
+        const connection = await mysql.createConnection(dbConfig);
+        
+        // Lấy tất cả bài viết đã publish (9000+ bài)
+        const sql = `
+          SELECT id, title, summary, content, category_alias, alias, created_time 
+          FROM ${table} 
+          WHERE ${whereClause}
+          ORDER BY id DESC 
+        `;
+        const [rows] = await connection.query(sql);
+        await connection.end();
+
+        const targetArticles = rows.map(row => {
+            const url = getArticleUrl(row, table);
+            return {
+                id: row.id,
+                url,
+                dbTitle: row.title,
+                created_date: getCreatedDate(row)
+            };
+        });
+
+        sendEvent('start', { total: targetArticles.length });
+
+        const axios = require('axios');
+        const https = require('https');
+        const agent = new https.Agent({ rejectUnauthorized: false });
+        
+        const CHUNK_SIZE = 30; // Quét 30 bài một lúc
+        let processedCount = 0;
+        let errorArticles = 0;
+
+        for (let i = 0; i < targetArticles.length; i += CHUNK_SIZE) {
+            const chunk = targetArticles.slice(i, i + CHUNK_SIZE);
+            const promises = chunk.map(async (article) => {
+                try {
+                    const response = await axios.get(article.url, { 
+                        httpsAgent: agent,
+                        timeout: 15000,
+                        headers: {
+                            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+                        }
+                    });
+                    
+                    const $ = cheerio.load(response.data);
+                    
+                    const titleHtml = $('h1').first().html() || $('.news-title').html() || $('title').html() || '';
+                    const summaryHtml = $('.summary').html() || $('.news-summary').html() || $('meta[name="description"]').attr('content') || '';
+                    const contentHtml = $('#content_detail').html() || $('.content_detail').html() || $('.news-content').html() || '';
+                    
+                    const titleSnippets = extractMatchSnippets(titleHtml);
+                    const summarySnippets = extractMatchSnippets(summaryHtml);
+                    const contentSnippets = extractMatchSnippets(contentHtml);
+                    
+                    if (titleSnippets.length > 0 || summarySnippets.length > 0 || contentSnippets.length > 0) {
+                        return {
+                            ...article,
+                            title_html: highlightText(titleHtml) || highlightText(article.dbTitle) || article.dbTitle,
+                            title_snippets: titleSnippets,
+                            summary_snippets: summarySnippets,
+                            content_snippets: contentSnippets
+                        };
+                    }
+                    return null;
+                } catch (err) {
+                    // Bỏ qua lỗi kết nối cục bộ của 1 bài để không làm sập tiến trình
+                    return null; 
+                }
+            });
+            
+            const chunkResults = await Promise.all(promises);
+            processedCount += chunk.length;
+            
+            const foundErrors = chunkResults.filter(Boolean);
+            errorArticles += foundErrors.length;
+            
+            // Báo cáo tiến độ về trình duyệt
+            sendEvent('progress', { 
+                processed: processedCount, 
+                total: targetArticles.length,
+                currentUrl: chunk[0].url // Lấy 1 url đại diện làm tên tiến trình đang quét
+            });
+            
+            // Nếu có bài lỗi, báo cáo ngay lập tức
+            if (foundErrors.length > 0) {
+                sendEvent('error_found', foundErrors);
+            }
+        }
+        
+        sendEvent('done', { totalProcessed: processedCount, totalErrors: errorArticles });
+        res.end();
+        
+    } catch (error) {
+        console.error('SSE Stream error:', error);
+        sendEvent('error', { message: error.message });
+        res.end();
+    }
 });
 
 const PORT = process.env.PORT || 3000;

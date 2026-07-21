@@ -222,10 +222,20 @@
     <div class="header">
         <h1>
             Content Checker
-            <a href="/" class="btn-reset" title="Xóa tất cả bộ lọc" style="background-color: #e74c3c;"><i class="fas fa-sync-alt"></i> Reset Filter</a>
-            <a href="/export" target="_blank" class="btn-reset" style="background-color: #27ae60;"><i class="fas fa-file-excel"></i> Xuất Excel</a>
-            <a href="/preview" target="_blank" class="btn-reset" style="background-color: #8e44ad;"><i class="fas fa-eye"></i> Preview Thay Thế</a>
+            <a href="/?table=<%= currentTable %>" class="btn-reset" title="Xóa tất cả bộ lọc" style="background-color: #e74c3c;"><i class="fas fa-sync-alt"></i> Reset Filter</a>
+            <a href="/export?table=<%= currentTable %>" target="_blank" class="btn-reset" style="background-color: #27ae60;"><i class="fas fa-file-excel"></i> Xuất Excel</a>
+            <a href="/preview?table=<%= currentTable %>" target="_blank" class="btn-reset" style="background-color: #8e44ad;"><i class="fas fa-eye"></i> Preview Thay Thế</a>
+            <a href="/live-check?table=<%= currentTable %>" class="btn-reset" style="background-color: #f39c12;"><i class="fas fa-globe"></i> Live Check Web</a>
         </h1>
+        <div style="margin-top: 15px;">
+            <form id="tableForm" method="GET" action="/">
+                <label for="tableSelect" style="color: #ecf0f1; margin-right: 10px;">Chọn bảng kiểm tra:</label>
+                <select id="tableSelect" name="table" onchange="document.getElementById('tableForm').submit()" style="padding: 5px; border-radius: 4px;">
+                    <option value="fs_news" <%= currentTable === 'fs_news' ? 'selected' : '' %>>Tin tức (fs_news)</option>
+                    <option value="fs_contents" <%= currentTable === 'fs_contents' ? 'selected' : '' %>>Nội dung tĩnh (fs_contents)</option>
+                </select>
+            </form>
+        </div>
         <p>Tìm kiếm các bài viết chứa từ khóa bị cấm</p>
     </div>
     
@@ -259,7 +269,7 @@
                         </h3>
                         <div style="display: flex; gap: 10px; flex-shrink: 0; padding-top: 2px;">
                             <a href="<%= article.url %>" target="_blank" class="btn-page" style="text-decoration: none; padding: 5px 12px; font-size: 0.9em; background-color: #3498db; color: white; border-radius: 4px;"><i class="fas fa-eye"></i> View</a>
-                            <a href="https://suachualaptop24h.com/admin_suachualaptop3fwA/index.php?module=news&view=news&task=edit&id=<%= article.id %>&page=1" target="_blank" class="btn-page" style="text-decoration: none; padding: 5px 12px; font-size: 0.9em; background-color: #f39c12; color: white; border-radius: 4px;"><i class="fas fa-edit"></i> Edit</a>
+                            <a href="https://suachualaptop24h.com/admin_suachualaptop3fwA/index.php?module=<%= currentTable === 'fs_contents' ? 'contents' : 'news' %>&view=<%= currentTable === 'fs_contents' ? 'contents' : 'news' %>&task=edit&id=<%= article.id %>&page=1" target="_blank" class="btn-page" style="text-decoration: none; padding: 5px 12px; font-size: 0.9em; background-color: #f39c12; color: white; border-radius: 4px;"><i class="fas fa-edit"></i> Edit</a>
                         </div>
                     </div>
                     <div class="article-meta">
@@ -303,13 +313,13 @@
         <% if (currentPage > 1 || hasNextPage) { %>
             <div class="pagination">
                 <% if (currentPage > 1) { %>
-                    <a href="/?page=<%= currentPage - 1 %>" class="btn-page">« Trang trước</a>
+                    <a href="/?page=<%= currentPage - 1 %>&table=<%= currentTable %>" class="btn-page">« Trang trước</a>
                 <% } %>
                 
                 <span class="page-info">Trang <%= currentPage %> <%= hasNextPage ? '...' : '' %></span>
                 
                 <% if (hasNextPage) { %>
-                    <a href="/?page=<%= currentPage + 1 %>" class="btn-page">Trang tiếp »</a>
+                    <a href="/?page=<%= currentPage + 1 %>&table=<%= currentTable %>" class="btn-page">Trang tiếp »</a>
                 <% } %>
             </div>
         <% } %>
