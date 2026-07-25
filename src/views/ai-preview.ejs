@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Rewrite Preview</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background-color: #f5f7fa; margin: 0; padding: 0; color: #333; }
+        .header { background-color: #8e44ad; padding: 20px; color: white; text-align: center; }
+        .header h1 { margin: 0; font-size: 28px; }
+        .header p { margin: 5px 0 0; color: #e8d4f4; }
+        .container { max-width: 1600px; margin: 0 auto; padding: 30px 20px; }
+        .btn-home { display: inline-block; background: #9b59b6; color: white; text-decoration: none; padding: 8px 15px; border-radius: 4px; font-size: 14px; }
+        .btn-home:hover { background: #8e44ad; }
+        .article-card { background: white; border-radius: 8px; padding: 20px; margin-bottom: 30px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border-top: 4px solid #8e44ad; }
+        .article-title { font-size: 18px; font-weight: bold; margin-bottom: 10px; }
+        .article-title a { color: #2980b9; text-decoration: none; }
+        .snippet-card { background: #fdfdfd; border: 1px solid #ddd; border-radius: 4px; padding: 15px; margin-top: 15px; }
+        .snippet-header { font-weight: bold; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        .badge { background: #e74c3c; color: white; padding: 3px 8px; border-radius: 12px; font-size: 12px; }
+        .rule-info { font-size: 14px; color: #7f8c8d; }
+        
+        .code-block { background: #f4f4f4; border: 1px solid #ccc; padding: 10px; border-radius: 4px; font-family: Consolas, monospace; font-size: 13px; white-space: pre-wrap; word-wrap: break-word; color: #c0392b; height: 250px; overflow-y: auto; margin-top: 10px;}
+        .render-block { background: #fff; border: 1px solid #27ae60; padding: 15px; border-radius: 4px; height: 250px; overflow-y: auto; margin-top: 10px; box-shadow: inset 0 0 5px rgba(0,0,0,0.05); }
+        .actions { margin-top: 10px; display: flex; gap: 10px; }
+        .btn-ask-ai { background: #8e44ad; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .btn-ask-ai:hover { background: #9b59b6; }
+        .btn-ask-ai:disabled { background: #bdc3c7; cursor: not-allowed; }
+        .btn-save { background: #27ae60; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .btn-save:hover { background: #2ecc71; }
+        
+        .status-msg { margin-top: 5px; font-size: 13px; font-weight: bold; display: none; }
+        .status-success { color: #27ae60; }
+        .status-error { color: #e74c3c; }
+
+        .control-panel { background: white; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); border: 2px solid #8e44ad; }
+        .control-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .table-select { padding: 8px; border-radius: 4px; border: 1px solid #ccc; font-size: 15px; }
+        .btn-start-auto { background: #8e44ad; color: white; border: none; padding: 10px 20px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 14px; }
+        .btn-start-auto:hover { background: #9b59b6; }
+        .btn-start-template { background: #e67e22; color: white; border: none; padding: 10px 20px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 14px; }
+        .btn-start-template:hover { background: #d35400; }
+        .btn-stop-auto { background: #e74c3c; color: white; border: none; padding: 10px 20px; border-radius: 4px; font-weight: bold; cursor: pointer; font-size: 14px; display: none; }
+        .btn-stop-auto:hover { background: #c0392b; }
+        
+        .progress-container { width: 100%; background-color: #eee; border-radius: 8px; overflow: hidden; margin-top: 15px; display: none; }
+        .progress-bar { height: 24px; background-color: #27ae60; width: 0%; transition: width 0.3s; text-align: center; color: white; font-weight: bold; font-size: 14px; line-height: 24px; }
+        .progress-stats { display: flex; justify-content: space-between; font-size: 13px; color: #555; margin-top: 5px; font-weight: bold; }
+
+        .pagination { display: flex; justify-content: center; margin: 30px 0; gap: 10px; }
+        .page-btn { padding: 10px 20px; background: white; border: 1px solid #ddd; text-decoration: none; color: #333; border-radius: 4px; font-weight: bold; }
+        .page-btn:hover { background: #f5f5f5; }
+        .page-info { padding: 10px 20px; background: #8e44ad; color: white; border-radius: 4px; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>✨ Trợ lý AI - Viết lại địa chỉ</h1>
+        <p>Kiểm tra nội dung: Bảng <strong><%= currentTable %></strong> | Từ khóa: <strong>Địa điểm (Bộ 2)</strong></p>
+        <div style="margin-top: 15px;">
+            <a href="/" class="btn-home">⬅ Về Trang Quét</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- Control Panel cho Auto-Run -->
+        <div class="control-panel">
+            <div class="control-header">
+                <div>
+                    <h2 style="color: #8e44ad; display: flex; align-items: center; gap: 10px; margin: 0;">
+                        <%= currentSource === 'template' ? '⚡ Tiến trình tự động sinh bằng Template' : '🤖 Tiến trình tự động sinh bằng AI' %>
+                    </h2>
+                    <p style="margin: 5px 0 0 0; color: #555; font-size: 14px;">
+                        <% if (currentSource === 'template') { %>
+                            Dùng công thức (Template) cố định để chèn thông tin siêu tốc. Kết quả lưu vào <code>template_results.json</code>.
+                        <% } else { %>
+                            Tự động quét tất cả các lỗi và gọi Gemini theo hàng đợi (4 request / phút). Kết quả lưu thẳng vào <code>ai_results.json</code>.
+                        <% } %>
+                    </p>
+                </div>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <select id="tableSelect" class="table-select" onchange="window.location.href='?table=' + this.value + '&source=<%= currentSource %>'">
+                        <option value="fs_news" <%= currentTable === 'fs_news' ? 'selected' : '' %>>Bảng Tin Tức (fs_news)</option>
+                        <option value="fs_content" <%= currentTable === 'fs_content' ? 'selected' : '' %>>Bảng Sản Phẩm (fs_content)</option>
+                    </select>
+                    <select id="sourceSelect" class="table-select" onchange="window.location.href='?table=<%= currentTable %>&source=' + this.value" style="border-color: #8e44ad;">
+                        <option value="ai" <%= currentSource === 'ai' ? 'selected' : '' %>>Từ AI (ai_results.json)</option>
+                        <option value="template" <%= currentSource === 'template' ? 'selected' : '' %>>Từ Template (template_results.json)</option>
+                    </select>
+                    <button id="btnStartAuto" class="btn-start-auto" onclick="startAuto('ai')">✨ Dùng AI (Chậm)</button>
+                    <button id="btnStartTemplate" class="btn-start-template" onclick="startAuto('template')">⚡ Dùng Template (1s)</button>
+                    <button id="btnSaveDb" class="btn-start-auto" style="background-color: #27ae60; color: white; border: none; padding: 8px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; font-family: 'Inter', sans-serif;" onclick="saveToDatabase()">💾 Lưu vào Database</button>
+                    <button id="btnStopAuto" class="btn-stop-auto" onclick="stopAuto()">⏸ Tạm Dừng</button>
+                </div>
+            </div>
+            
+            <div id="progressContainer" class="progress-container">
+                <div id="progressBar" class="progress-bar">0%</div>
+            </div>
+            <div id="progressStats" class="progress-stats" style="display: none;">
+                <span id="statStatus">Trạng thái: Đang đợi...</span>
+                <span id="statCount">Đã xử lý: 0 / 0</span>
+                <span id="statSuccess" style="color: #27ae60;">Thành công: 0</span>
+                <span id="statError" style="color: #e74c3c;">Lỗi: 0</span>
+            </div>
+        </div>
+
+        <% if (results && results.length > 0) { %>
+            <% results.forEach(function(item, index) { %>
+                <div class="article-card">
+                    <div class="article-title" style="display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <strong><%= item.title ? item.title : `Bài viết ID: ${item.articleId}` %></strong>
+                            <span style="color: #666; font-size: 14px; margin-left: 10px;">(ID: <%= item.articleId %>, Field: <%= item.field %>)</span>
+                        </div>
+                        <div style="font-size: 14px;">
+                            <% if (item.viewUrl) { %>
+                                <a href="<%= item.viewUrl %>" target="_blank" style="color: #3498db; margin-right: 15px; text-decoration: none;">👁 Xem trên Web</a>
+                            <% } %>
+                            <% if (item.editUrl) { %>
+                                <a href="<%= item.editUrl %>" target="_blank" style="color: #e67e22; text-decoration: none;">✏️ Sửa bài viết</a>
+                            <% } %>
+                        </div>
+                    </div>
+                    
+                    <div class="snippet-card">
+                        <div class="snippet-header">
+                            <div><span class="badge">CONTENT</span> Thay: <%= item.tuKhoa %> ➔ <%= item.thayThe %></div>
+                            <div class="rule-info">🕒 <%= new Date(item.timestamp).toLocaleString('vi-VN') %></div>
+                        </div>
+                        
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 15px;">
+                            <!-- Hàng 1 -->
+                            <div style="min-width: 0;">
+                                <strong>Mã HTML gốc:</strong>
+                                <pre class="code-block"><%= item.originalHtml %></pre>
+                            </div>
+                            <div style="min-width: 0;">
+                                <strong>Hiển thị trên Web gốc:</strong>
+                                <div class="render-block" style="padding: 0;">
+                                    <% 
+                                    const keyOriginal = item.tuKhoa.trim().toLowerCase();
+                                    let highlightedOriginalHtml = replaceAllInHTML(
+                                        item.originalHtml,
+                                        new RegExp(escapeRegExp(keyOriginal), 'gi'), 
+                                        { [keyOriginal]: `<mark style="background-color: #ffcccc; color: #c0392b; font-weight: bold; padding: 2px 4px; border-radius: 3px;">${item.tuKhoa}</mark>` }
+                                    );
+                                    const iframeOriginal = `<html><head><style>body{font-family:Arial,sans-serif;font-size:14px;color:#333;margin:10px;} a {color:#00a0ea; text-decoration:none;}</style></head><body>${highlightedOriginalHtml}</body></html>`; 
+                                    %>
+                                    <iframe srcdoc="<%= iframeOriginal %>" style="width: 100%; height: 100%; border: none;"></iframe>
+                                </div>
+                            </div>
+                            
+                            <!-- Hàng 2 -->
+                            <div style="min-width: 0;">
+                                <strong>Mã HTML mới (<%= currentSource === 'template' ? 'Template' : 'AI' %>):</strong>
+                                <pre class="code-block" style="border-color: #27ae60; color: #27ae60;"><%= item.newHtml %></pre>
+                            </div>
+                            <div style="min-width: 0;">
+                                <strong>Hiển thị trên Web mới (<%= currentSource === 'template' ? 'Template' : 'AI' %>):</strong>
+                                <div class="render-block" style="padding: 0;">
+                                    <% 
+                                    const keyNew = item.thayThe.trim().toLowerCase();
+                                    let highlightedNewHtml = replaceAllInHTML(
+                                        item.newHtml,
+                                        new RegExp(escapeRegExp(keyNew), 'gi'),
+                                        { [keyNew]: `<mark style="background-color: #ccffcc; color: #27ae60; font-weight: bold; padding: 2px 4px; border-radius: 3px;">${item.thayThe}</mark>` }
+                                    );
+                                    const iframeContent = `<html><head><style>body{font-family:Arial,sans-serif;font-size:14px;color:#333;margin:10px;} a {color:#00a0ea; text-decoration:none;}</style></head><body>${highlightedNewHtml}</body></html>`; 
+                                    %>
+                                    <iframe srcdoc="<%= iframeContent %>" style="width: 100%; height: 100%; border: none;"></iframe>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            <% }); %>
+        <% } else { %>
+            <div style="text-align: center; padding: 50px; background: white; border-radius: 8px;">
+                <p>Không tìm thấy địa chỉ cũ nào cần thay thế trên bảng này.</p>
+            </div>
+        <% } %>
+    </div>
+
+    <script>
+        async function askAi(uniqueId, tuKhoa, thayThe) {
+            const origHtml = document.getElementById(`orig_${uniqueId}`).textContent;
+            const btn = document.querySelector(`button[onclick*="${uniqueId}"]`);
+            const output = document.getElementById(`output_${uniqueId}`);
+            const status = document.getElementById(`status_${uniqueId}`);
+            
+            btn.disabled = true;
+            btn.textContent = '⏳ Đang xử lý...';
+            output.value = '';
+            status.style.display = 'none';
+            
+            try {
+                const res = await fetch('/ai-generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ rawHtmlBlock: origHtml, tuKhoa, thayThe })
+                });
+                const data = await res.json();
+                
+                if (data.success) {
+                    output.value = data.aiHtml;
+                } else {
+                    throw new Error(data.error);
+                }
+            } catch (err) {
+                status.textContent = '❌ Lỗi: ' + err.message;
+                status.className = 'status-msg status-error';
+                status.style.display = 'block';
+            } finally {
+                btn.disabled = false;
+                btn.textContent = '✨ Hỏi AI';
+            }
+        }
+
+        async function saveResult(uniqueId, articleId, field, tuKhoa, thayThe) {
+            const origHtml = document.getElementById(`orig_${uniqueId}`).textContent;
+            const newHtml = document.getElementById(`output_${uniqueId}`).value;
+            const status = document.getElementById(`status_${uniqueId}`);
+            
+            if (!newHtml.trim()) {
+                status.textContent = '❌ Bạn chưa tạo nội dung AI!';
+                status.className = 'status-msg status-error';
+                status.style.display = 'block';
+                return;
+            }
+
+            try {
+                const res = await fetch('/ai-save', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ articleId, field, tuKhoa, thayThe, originalHtml: origHtml, newHtml })
+                });
+                const data = await res.json();
+                
+                if (data.success) {
+                    status.textContent = '✅ Đã lưu vào ai_results.json!';
+                    status.className = 'status-msg status-success';
+                    status.style.display = 'block';
+                } else {
+                    throw new Error(data.error);
+                }
+            } catch (err) {
+                status.textContent = '❌ Lỗi: ' + err.message;
+                status.className = 'status-msg status-error';
+                status.style.display = 'block';
+            }
+        }
+        
+        // SSE for Auto-Run Progress
+        let eventSource = null;
+        function connectSSE() {
+            if (eventSource) eventSource.close();
+            eventSource = new EventSource('/ai/progress-stream');
+            
+            eventSource.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+                updateProgressUI(data);
+            };
+        }
+        
+        function updateProgressUI(data) {
+            const container = document.getElementById('progressContainer');
+            const stats = document.getElementById('progressStats');
+            const bar = document.getElementById('progressBar');
+            const tableSelect = document.getElementById('tableSelect');
+            
+            if (data.status === 'idle') {
+                container.style.display = 'none';
+                stats.style.display = 'none';
+                document.getElementById('btnStartAuto').style.display = 'block';
+                document.getElementById('btnStartTemplate').style.display = 'block';
+                document.getElementById('btnStopAuto').style.display = 'none';
+                tableSelect.disabled = false;
+            } else {
+                container.style.display = 'block';
+                stats.style.display = 'flex';
+                tableSelect.disabled = true;
+                
+                if (data.status === 'running' || data.status === 'scanning' || data.status === 'waiting_limit') {
+                    document.getElementById('btnStartAuto').style.display = 'none';
+                    document.getElementById('btnStartTemplate').style.display = 'none';
+                    document.getElementById('btnStopAuto').style.display = 'block';
+                    document.getElementById('btnStopAuto').textContent = '⏸ Tạm Dừng';
+                    document.getElementById('btnStopAuto').onclick = stopAuto;
+                } else if (data.status === 'paused') {
+                    document.getElementById('btnStartAuto').style.display = 'none';
+                    document.getElementById('btnStartTemplate').style.display = 'none';
+                    document.getElementById('btnStopAuto').style.display = 'block';
+                    document.getElementById('btnStopAuto').textContent = '▶ Tiếp Tục Chạy';
+                    document.getElementById('btnStopAuto').onclick = resumeAuto;
+                } else {
+                    document.getElementById('btnStartAuto').style.display = 'block';
+                    document.getElementById('btnStartTemplate').style.display = 'block';
+                    document.getElementById('btnStopAuto').style.display = 'none';
+                }
+                
+                if (data.status === 'scanning') {
+                    document.getElementById('statStatus').textContent = 'Trạng thái: Đang tìm bài viết lỗi...';
+                } else if (data.status === 'waiting_limit') {
+                    document.getElementById('statStatus').textContent = 'Trạng thái: Vượt quá giới hạn của API. Đang đợi hồi phục...';
+                } else if (data.status === 'completed') {
+                    document.getElementById('btnStartAuto').textContent = '✅ Đã hoàn thành (Chạy lại AI)';
+                    document.getElementById('btnStartTemplate').textContent = '✅ Đã hoàn thành (Chạy lại Template)';
+                    tableSelect.disabled = false;
+                    document.getElementById('statStatus').textContent = 'Trạng thái: Đã hoàn tất toàn bộ!';
+                }
+                
+                bar.style.width = data.progressPercent + '%';
+                bar.textContent = data.progressPercent + '%';
+                
+                document.getElementById('statCount').textContent = `Đã xử lý: ${data.processed} / ${data.total}`;
+                document.getElementById('statSuccess').textContent = `Thành công: ${data.success}`;
+                document.getElementById('statError').textContent = `Lỗi: ${data.error}`;
+            }
+        }
+        
+        async function startAuto(mode = 'ai') {
+            try {
+                const res = await fetch('/ai/start-auto', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        table: document.getElementById('tableSelect').value,
+                        mode: mode
+                    })
+                });
+                
+                if (res.ok) {
+                    if (!eventSource) connectSSE();
+                    document.getElementById('progressContainer').style.display = 'block';
+                    document.getElementById('progressStats').style.display = 'flex';
+                }
+            } catch (err) {
+                console.error(err);
+                alert('Lỗi khởi động tiến trình!');
+            }
+        }
+
+        async function stopAuto() {
+            try {
+                await fetch('/ai/stop-auto', { method: 'POST' });
+            } catch (err) {
+                alert("Lỗi khi dừng: " + err.message);
+            }
+        }
+
+        async function resumeAuto() {
+            try {
+                await fetch('/ai/resume-auto', { method: 'POST' });
+            } catch (err) {
+                alert("Lỗi khi tiếp tục: " + err.message);
+            }
+        }
+        
+        async function saveToDatabase() {
+            if (!confirm(`Bạn có chắc chắn muốn lưu toàn bộ các thay đổi bên dưới từ ${document.getElementById('sourceSelect').value === 'template' ? 'Template' : 'AI'} vào CSDL không?`)) {
+                return;
+            }
+            
+            const btn = document.getElementById('btnSaveDb');
+            const oldText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = '⏳ Đang lưu...';
+            
+            try {
+                const res = await fetch('/ai/apply-to-db', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        table: document.getElementById('tableSelect').value,
+                        source: document.getElementById('sourceSelect').value
+                    })
+                });
+                
+                const data = await res.json();
+                if (data.success) {
+                    alert('✅ ' + data.message);
+                } else {
+                    alert('❌ Lỗi: ' + data.error);
+                }
+            } catch (err) {
+                alert('❌ Lỗi kết nối: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                btn.textContent = oldText;
+            }
+        }
+        
+        // Connect to stream on page load
+        connectSSE();
+    </script>
+</body>
+</html>

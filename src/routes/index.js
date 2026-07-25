@@ -1,0 +1,29 @@
+const express = require('express');
+const ScanController = require('../controllers/ScanController');
+const PreviewController = require('../controllers/PreviewController');
+const ExportController = require('../controllers/ExportController');
+const LiveCheckController = require('../controllers/LiveCheckController');
+const AiController = require('../controllers/AiController');
+
+const router = express.Router();
+
+router.get('/', ScanController.getIndex);
+router.get('/api/scan-stats', ScanController.getScanStats);
+
+router.get('/preview', PreviewController.getPreview);
+router.get('/export', ExportController.getExport);
+
+router.get('/live-check', LiveCheckController.getIndex);
+router.get('/api/live-check-stream', LiveCheckController.streamCheck);
+
+router.get('/ai-preview', AiController.getPreview);
+router.post('/ai-generate', express.json(), AiController.postGenerate);
+router.post('/ai-save', express.json(), AiController.postSave);
+
+router.post('/ai/start-auto', express.json(), AiController.startAuto);
+router.post('/ai/stop-auto', express.json(), AiController.stopAuto);
+router.post('/ai/resume-auto', express.json(), AiController.resumeAuto);
+router.get('/ai/progress-stream', AiController.progressStream);
+router.post('/ai/apply-to-db', express.json(), AiController.applyToDatabase);
+
+module.exports = router;

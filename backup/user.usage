@@ -1,5 +1,5 @@
-bandwidth=129814.5
-db_quota=569446150
+bandwidth=192734.5
+db_quota=660986514
 domainptr=1
 email_deliveries=0
 email_deliveries_incoming=0
@@ -14,6 +14,6 @@ nemailr=0
 nemails=1
 nsubdomains=2
 other_quota=0
-quota=543.1
-quota_without_system=543.1
+quota=630.4
+quota_without_system=630.4
 vdomains=1

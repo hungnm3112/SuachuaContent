@@ -136,7 +136,7 @@
     <div class="header">
         <h1>
             Live Web Checker
-            <a href="/?table=<%= currentTable %>" class="btn-reset" style="background-color: #34495e;"><i class="fas fa-database"></i> Trở về Quét Database</a>
+            <a href="/?table=<%= currentTable %>&keywordSet=<%= currentKeywordSet %>" class="btn-reset" style="background-color: #34495e;"><i class="fas fa-database"></i> Trở về Quét Database</a>
         </h1>
         <div style="margin-top: 15px;">
             <form id="tableForm" method="GET" action="/live-check">
@@ -144,6 +144,12 @@
                 <select id="tableSelect" name="table" onchange="document.getElementById('tableForm').submit()" style="padding: 5px; border-radius: 4px;">
                     <option value="fs_news" <%= currentTable === 'fs_news' ? 'selected' : '' %>>Tin tức (fs_news)</option>
                     <option value="fs_contents" <%= currentTable === 'fs_contents' ? 'selected' : '' %>>Nội dung tĩnh (fs_contents)</option>
+                </select>
+                
+                <label for="keywordSet" style="color: #ecf0f1; margin-left: 20px; margin-right: 10px;">Bộ từ khóa:</label>
+                <select id="keywordSet" name="keywordSet" onchange="document.getElementById('tableForm').submit()" style="padding: 5px; border-radius: 4px;">
+                    <option value="1" <%= currentKeywordSet === '1' ? 'selected' : '' %>>Bộ từ khóa gốc (Nhất, Hàng Đầu)</option>
+                    <option value="2" <%= currentKeywordSet === '2' ? 'selected' : '' %>>Bộ từ khóa địa chỉ (JSON)</option>
                 </select>
             </form>
         </div>

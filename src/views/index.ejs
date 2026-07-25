@@ -222,10 +222,11 @@
     <div class="header">
         <h1>
             Content Checker
-            <a href="/?table=<%= currentTable %>" class="btn-reset" title="Xóa tất cả bộ lọc" style="background-color: #e74c3c;"><i class="fas fa-sync-alt"></i> Reset Filter</a>
-            <a href="/export?table=<%= currentTable %>" target="_blank" class="btn-reset" style="background-color: #27ae60;"><i class="fas fa-file-excel"></i> Xuất Excel</a>
-            <a href="/preview?table=<%= currentTable %>" target="_blank" class="btn-reset" style="background-color: #8e44ad;"><i class="fas fa-eye"></i> Preview Thay Thế</a>
-            <a href="/live-check?table=<%= currentTable %>" class="btn-reset" style="background-color: #f39c12;"><i class="fas fa-globe"></i> Live Check Web</a>
+            <a href="/?table=<%= currentTable %>&keywordSet=<%= currentKeywordSet %>" class="btn-reset" title="Xóa tất cả bộ lọc" style="background-color: #e74c3c;"><i class="fas fa-sync-alt"></i> Reset Filter</a>
+            <a href="/export?table=<%= currentTable %>&keywordSet=<%= currentKeywordSet %>" target="_blank" class="btn-reset" style="background-color: #27ae60;"><i class="fas fa-file-excel"></i> Xuất Excel</a>
+            <a href="/preview?table=<%= currentTable %>&keywordSet=<%= currentKeywordSet %>" target="_blank" class="btn-reset" style="background-color: #8e44ad;"><i class="fas fa-eye"></i> Preview Thay Thế</a>
+            <a href="/ai-preview?table=<%= currentTable %>&keywordSet=2" target="_blank" class="btn-reset" style="background-color: #d35400;"><i class="fas fa-magic"></i> AI Rewrite</a>
+            <a href="/live-check?table=<%= currentTable %>&keywordSet=<%= currentKeywordSet %>" class="btn-reset" style="background-color: #f39c12;"><i class="fas fa-globe"></i> Live Check Web</a>
         </h1>
         <div style="margin-top: 15px;">
             <form id="tableForm" method="GET" action="/">
@@ -233,6 +234,12 @@
                 <select id="tableSelect" name="table" onchange="document.getElementById('tableForm').submit()" style="padding: 5px; border-radius: 4px;">
                     <option value="fs_news" <%= currentTable === 'fs_news' ? 'selected' : '' %>>Tin tức (fs_news)</option>
                     <option value="fs_contents" <%= currentTable === 'fs_contents' ? 'selected' : '' %>>Nội dung tĩnh (fs_contents)</option>
+                </select>
+                
+                <label for="keywordSet" style="color: #ecf0f1; margin-left: 20px; margin-right: 10px;">Bộ từ khóa:</label>
+                <select id="keywordSet" name="keywordSet" onchange="document.getElementById('tableForm').submit()" style="padding: 5px; border-radius: 4px;">
+                    <option value="1" <%= currentKeywordSet === '1' ? 'selected' : '' %>>Bộ từ khóa gốc (Nhất, Hàng Đầu)</option>
+                    <option value="2" <%= currentKeywordSet === '2' ? 'selected' : '' %>>Bộ từ khóa địa chỉ (JSON)</option>
                 </select>
             </form>
         </div>
@@ -313,13 +320,13 @@
         <% if (currentPage > 1 || hasNextPage) { %>
             <div class="pagination">
                 <% if (currentPage > 1) { %>
-                    <a href="/?page=<%= currentPage - 1 %>&table=<%= currentTable %>" class="btn-page">« Trang trước</a>
+                    <a href="/?page=<%= currentPage - 1 %>&table=<%= currentTable %>&keywordSet=<%= currentKeywordSet %>" class="btn-page">« Trang trước</a>
                 <% } %>
                 
                 <span class="page-info">Trang <%= currentPage %> <%= hasNextPage ? '...' : '' %></span>
                 
                 <% if (hasNextPage) { %>
-                    <a href="/?page=<%= currentPage + 1 %>&table=<%= currentTable %>" class="btn-page">Trang tiếp »</a>
+                    <a href="/?page=<%= currentPage + 1 %>&table=<%= currentTable %>&keywordSet=<%= currentKeywordSet %>" class="btn-page">Trang tiếp »</a>
                 <% } %>
             </div>
         <% } %>
