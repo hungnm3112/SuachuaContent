@@ -4,6 +4,7 @@ const PreviewController = require('../controllers/PreviewController');
 const ExportController = require('../controllers/ExportController');
 const LiveCheckController = require('../controllers/LiveCheckController');
 const AiController = require('../controllers/AiController');
+const ListController = require('../controllers/ListController');
 
 const router = express.Router();
 
@@ -12,6 +13,9 @@ router.get('/api/scan-stats', ScanController.getScanStats);
 
 router.get('/preview', PreviewController.getPreview);
 router.get('/export', ExportController.getExport);
+
+router.get('/list', ListController.getIndex);
+router.get('/list/export', ListController.getExportList);
 
 router.get('/live-check', LiveCheckController.getIndex);
 router.get('/api/live-check-stream', LiveCheckController.streamCheck);

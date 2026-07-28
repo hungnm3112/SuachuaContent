@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Danh sách bài viết - Content Checker</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #333;
+            background-color: #f5f7fa;
+            margin: 0;
+            padding: 0;
+        }
+        .header {
+            background-color: #2c3e50;
+            padding: 20px;
+            color: white;
+            text-align: center;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+        }
+        .header p {
+            margin: 5px 0 0;
+            color: #bdc3c7;
+        }
+        .btn-action {
+            display: inline-block;
+            background: #95a5a6;
+            color: white;
+            text-decoration: none;
+            padding: 8px 15px;
+            border-radius: 4px;
+            font-size: 14px;
+            margin-left: 10px;
+            border: none;
+            cursor: pointer;
+        }
+        .btn-action:hover {
+            background: #7f8c8d;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 30px 20px;
+        }
+        .filter-panel {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+        }
+        .category-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .btn-category {
+            background: #ecf0f1;
+            color: #2c3e50;
+            border: 1px solid #bdc3c7;
+            padding: 6px 15px;
+            border-radius: 20px;
+            text-decoration: none;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        .btn-category:hover {
+            background: #bdc3c7;
+        }
+        .btn-category.active {
+            background: #3498db;
+            color: white;
+            border-color: #2980b9;
+        }
+        
+        /* Sidebar & Tree Styles */
+        .layout {
+            display: flex;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 30px 20px;
+            gap: 30px;
+            align-items: flex-start;
+        }
+        .sidebar {
+            width: 320px;
+            flex-shrink: 0;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            position: sticky;
+            top: 20px;
+            max-height: calc(100vh - 40px);
+            overflow-y: auto;
+        }
+        .main-content {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .tree-all {
+            display: block;
+            padding: 10px 15px;
+            background: #ecf0f1;
+            color: #2c3e50;
+            text-decoration: none;
+            font-weight: bold;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            transition: background 0.2s;
+        }
+        .tree-all:hover {
+            background: #bdc3c7;
+        }
+        .tree-all.active {
+            background: #3498db;
+            color: white;
+        }
+        .tree-node {
+            margin-bottom: 5px;
+        }
+        .tree-summary {
+            cursor: pointer;
+            padding: 8px 10px;
+            border-radius: 4px;
+            transition: background 0.2s;
+            list-style: none;
+            display: flex;
+            align-items: center;
+        }
+        .tree-summary::-webkit-details-marker {
+            display: none;
+        }
+        .tree-summary:hover {
+            background: #f8f9fa;
+        }
+        .tree-icon {
+            display: inline-block;
+            width: 20px;
+            font-size: 10px;
+            transition: transform 0.2s;
+            color: #7f8c8d;
+        }
+        details[open] > .tree-summary .tree-icon {
+            transform: rotate(90deg);
+        }
+        .tree-link {
+            text-decoration: none;
+            color: #34495e;
+            flex: 1;
+            display: block;
+            font-size: 14.5px;
+        }
+        .tree-link:hover {
+            color: #2980b9;
+        }
+        .tree-link.active {
+            font-weight: bold;
+            color: #e74c3c;
+        }
+        .tree-children {
+            padding-left: 20px;
+            border-left: 1px dashed #bdc3c7;
+            margin-left: 14px;
+            margin-top: 5px;
+        }
+        .tree-leaf {
+            padding: 8px 10px 8px 30px;
+        }
+        
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+        }
+        @media (max-width: 1100px) {
+            .grid-container {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        @media (max-width: 800px) {
+            .layout {
+                flex-direction: column;
+            }
+            .sidebar {
+                width: 100%;
+                position: static;
+                max-height: 400px;
+            }
+            .grid-container {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .card {
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.2s;
+        }
+        .card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.15);
+        }
+        .card-img {
+            width: 100%;
+            height: 200px;
+            object-fit: contain;
+            background-color: #f8f9fa;
+            border-bottom: 1px solid #eee;
+        }
+        .card-body {
+            padding: 15px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        .card-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #7f8c8d;
+            margin-bottom: 10px;
+        }
+        .card-id {
+            background: #34495e;
+            color: white;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+        .card-title {
+            margin: 0 0 15px 0;
+            font-size: 18px;
+            color: #2c3e50;
+            flex: 1;
+        }
+        .card-category {
+            color: #e67e22;
+            font-size: 13px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        .card-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .btn-view, .btn-edit {
+            flex: 1;
+            text-align: center;
+            padding: 8px;
+            border-radius: 4px;
+            text-decoration: none;
+            color: white;
+            font-size: 14px;
+            transition: opacity 0.2s;
+        }
+        .btn-view {
+            background-color: #3498db;
+        }
+        .btn-edit {
+            background-color: #f39c12;
+        }
+        .btn-view:hover, .btn-edit:hover {
+            opacity: 0.9;
+        }
+        
+        .no-data {
+            text-align: center;
+            padding: 50px;
+            background: white;
+            border-radius: 8px;
+            color: #7f8c8d;
+            font-size: 18px;
+            grid-column: 1 / -1;
+        }
+        
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            margin-top: 40px;
+            margin-bottom: 40px;
+        }
+        .btn-page {
+            background: #3498db;
+            color: white;
+            text-decoration: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            font-size: 15px;
+            transition: background 0.2s;
+        }
+        .btn-page:hover {
+            background: #2980b9;
+        }
+        .page-info {
+            font-weight: bold;
+            color: #2c3e50;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>
+            Quản lý Bài viết (Grid View)
+            <a href="/" class="btn-action" style="background-color: #34495e;"><i class="fas fa-home"></i> Trở về Home</a>
+            <a href="/list/export?table=<%= currentTable %><%= currentCategory ? '&category=' + currentCategory : '' %>" target="_blank" class="btn-action" style="background-color: #27ae60;"><i class="fas fa-file-excel"></i> Xuất Excel</a>
+        </h1>
+        <div style="margin-top: 15px;">
+            <form id="filterForm" method="GET" action="/list">
+                <input type="hidden" name="category" id="categoryInput" value="<%= currentCategory || '' %>">
+                <label for="tableSelect" style="color: #ecf0f1; margin-right: 10px;">Chọn bảng dữ liệu:</label>
+                <select id="tableSelect" name="table" onchange="document.getElementById('categoryInput').value=''; document.getElementById('filterForm').submit()" style="padding: 5px; border-radius: 4px;">
+                    <option value="fs_news" <%= currentTable === 'fs_news' ? 'selected' : '' %>>Tin tức (fs_news)</option>
+                    <option value="fs_contents" <%= currentTable === 'fs_contents' ? 'selected' : '' %>>Nội dung tĩnh (fs_contents)</option>
+                </select>
+            </form>
+        </div>
+    </div>
+    
+    <div class="layout">
+        <div class="sidebar">
+            <h3 style="margin-top: 0; color: #2c3e50; font-size: 18px; margin-bottom: 15px;">Danh mục</h3>
+            <a href="/list?table=<%= currentTable %>" class="tree-all <%= !currentCategory ? 'active' : '' %>">Tất cả bài viết</a>
+            
+            <% 
+            function hasActiveChild(node, activeAlias) {
+                if (node.category_alias === activeAlias) return true;
+                if (node.children) {
+                    for (let child of node.children) {
+                        if (hasActiveChild(child, activeAlias)) return true;
+                    }
+                }
+                return false;
+            }
+            
+            function renderTree(node) { 
+                var hasChildren = node.children && node.children.length > 0;
+                var isActive = node.category_alias === currentCategory;
+                var isOpen = hasActiveChild(node, currentCategory);
+                
+                if (hasChildren) {
+            %>
+                <details class="tree-node" <%= isOpen ? 'open' : '' %>>
+                    <summary class="tree-summary">
+                        <span class="tree-icon">▶</span>
+                        <a href="/list?table=<%= currentTable %>&category=<%= node.category_alias %>" class="tree-link <%= isActive ? 'active' : '' %>" onclick="event.stopPropagation();">
+                            <%= node.category_name %> (<%= node.total_count || 0 %>)
+                        </a>
+                    </summary>
+                    <div class="tree-children">
+                        <% node.children.forEach(function(child) { renderTree(child); }); %>
+                    </div>
+                </details>
+            <% } else { %>
+                <div class="tree-leaf">
+                    <a href="/list?table=<%= currentTable %>&category=<%= node.category_alias %>" class="tree-link <%= isActive ? 'active' : '' %>">
+                        <%= node.category_name %> (<%= node.total_count || 0 %>)
+                    </a>
+                </div>
+            <% } } %>
+            
+            <% categories.forEach(function(cat) { renderTree(cat); }); %>
+        </div>
+
+        <div class="main-content">
+            <div class="grid-container">
+                <% if (articles.length === 0) { %>
+                    <div class="no-data">Không có bài viết nào trong danh mục này.</div>
+                <% } else { %>
+                    <% articles.forEach(function(article) { %>
+                        <div class="card">
+                            <img src="<%= article.image %>" alt="<%= article.title %>" class="card-img" onerror="this.src='https://placehold.co/300x200?text=No+Image'">
+                            <div class="card-body">
+                                <div class="card-meta">
+                                    <span class="card-id">#<%= article.id %></span>
+                                    <span><%= article.created_date %></span>
+                                </div>
+                                <div class="card-category"><%= article.category_name || 'Không có danh mục' %></div>
+                                <h3 class="card-title"><%= article.title %></h3>
+                                <div class="card-actions">
+                                    <a href="<%= article.url %>" target="_blank" class="btn-view"><i class="fas fa-eye"></i> View</a>
+                                    <a href="<%= article.editUrl %>" target="_blank" class="btn-edit"><i class="fas fa-edit"></i> Edit</a>
+                                </div>
+                            </div>
+                        </div>
+                    <% }); %>
+                <% } %>
+            </div>
+
+            <% if (currentPage > 1 || hasNextPage) { %>
+                <div class="pagination">
+                    <% if (currentPage > 1) { %>
+                        <a href="/list?page=<%= currentPage - 1 %>&table=<%= currentTable %><%= currentCategory ? '&category=' + currentCategory : '' %>" class="btn-page">« Trang trước</a>
+                    <% } %>
+                    
+                    <span class="page-info">Trang <%= currentPage %></span>
+                    
+                    <% if (hasNextPage) { %>
+                        <a href="/list?page=<%= currentPage + 1 %>&table=<%= currentTable %><%= currentCategory ? '&category=' + currentCategory : '' %>" class="btn-page">Trang tiếp »</a>
+                    <% } %>
+                </div>
+            <% } %>
+        </div>
+    </div>
+</body>
+</html>
