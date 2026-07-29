@@ -20,11 +20,13 @@ class ArticleModel {
         
         let whereClause = baseWhere;
         const queryParams = [];
+        const countParams = [];
         
         if (aliasesArray && aliasesArray.length > 0) {
             const placeholders = aliasesArray.map(() => '?').join(',');
             whereClause += ` AND category_alias IN (${placeholders})`;
             queryParams.push(...aliasesArray);
+            countParams.push(...aliasesArray);
         }
         
         queryParams.push(limit, offset);
@@ -36,8 +38,21 @@ class ArticleModel {
           ORDER BY created_time DESC 
           LIMIT ? OFFSET ?
         `;
+        
+        const countSql = `
+          SELECT COUNT(id) as total
+          FROM ${table}
+          WHERE ${whereClause}
+        `;
+        
         const [rows] = await pool.query(sql, queryParams);
-        return { rows, table };
+        const [countRows] = await pool.query(countSql, countParams);
+        
+        return { 
+            rows, 
+            table, 
+            totalCount: countRows[0].total 
+        };
     }
 
     static async getAllArticles(tableParam) {

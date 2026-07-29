@@ -16,6 +16,7 @@ router.get('/export', ExportController.getExport);
 
 router.get('/list', ListController.getIndex);
 router.get('/list/export', ListController.getExportList);
+router.post('/api/image-error/toggle', express.json(), ListController.toggleImageError);
 
 router.get('/live-check', LiveCheckController.getIndex);
 router.get('/api/live-check-stream', LiveCheckController.streamCheck);

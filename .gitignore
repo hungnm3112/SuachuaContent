@@ -5,3 +5,4 @@ node_modules/
 backup_temp/
 server/node_modules/
 .vscode/
+storage
