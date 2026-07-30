@@ -12,12 +12,18 @@ class ImageErrorModel {
                 article_edit_url VARCHAR(500) COMMENT 'Link sửa bài (cho báo cáo)',
                 image_url TEXT NOT NULL COMMENT 'Đường dẫn ảnh vi phạm',
                 image_type VARCHAR(50) COMMENT 'Loại ảnh: avatar hoặc content',
+                text_in_image TEXT COMMENT 'Text trích xuất từ ảnh',
                 status TINYINT DEFAULT 0 COMMENT 'Trạng thái: 0 - Mới phát hiện, 1 - Đã sửa',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         `;
         try {
             await pool.query(sql);
+            try {
+                await pool.query("ALTER TABLE hungnm_errors_image ADD COLUMN text_in_image TEXT COMMENT 'Text trích xuất từ ảnh' AFTER image_type");
+            } catch (e) {
+                // Ignore error if column already exists
+            }
             console.log("Table 'hungnm_errors_image' checked/created successfully.");
         } catch (error) {
             console.error("Error creating 'hungnm_errors_image' table:", error);
@@ -25,7 +31,7 @@ class ImageErrorModel {
     }
 
     static async toggleError(data) {
-        const { article_id, table_name, image_url, is_error, article_title, article_url, article_edit_url, image_type } = data;
+        const { article_id, table_name, image_url, is_error, article_title, article_url, article_edit_url, image_type, text_in_image } = data;
         
         if (is_error) {
             // Check if exists
@@ -35,10 +41,15 @@ class ImageErrorModel {
             if (rows.length === 0) {
                 const insertSql = `
                     INSERT INTO hungnm_errors_image 
-                    (article_id, table_name, image_url, article_title, article_url, article_edit_url, image_type, status) 
-                    VALUES (?, ?, ?, ?, ?, ?, ?, 0)
+                    (article_id, table_name, image_url, article_title, article_url, article_edit_url, image_type, text_in_image, status) 
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
                 `;
-                await pool.query(insertSql, [article_id, table_name, image_url, article_title, article_url, article_edit_url, image_type]);
+                await pool.query(insertSql, [article_id, table_name, image_url, article_title, article_url, article_edit_url, image_type, text_in_image || null]);
+            } else {
+                if (text_in_image) {
+                    const updateSql = `UPDATE hungnm_errors_image SET text_in_image = ? WHERE id = ?`;
+                    await pool.query(updateSql, [text_in_image, rows[0].id]);
+                }
             }
         } else {
             // Delete error

@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kết quả Quét Ảnh</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            background-color: #f4f6f9;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .header h1 {
+            margin: 0;
+            color: #2c3e50;
+            font-size: 24px;
+        }
+
+        .btn-back {
+            display: inline-block;
+            padding: 10px 15px;
+            background: #34495e;
+            color: white;
+            text-decoration: none;
+            border-radius: 5px;
+            font-weight: 500;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            border-left: 5px solid #3498db;
+        }
+
+        .stat-card.error {
+            border-left-color: #e74c3c;
+        }
+
+        .stat-card.success {
+            border-left-color: #2ecc71;
+        }
+
+        .stat-card.warning {
+            border-left-color: #f1c40f;
+        }
+
+        .stat-title {
+            font-size: 14px;
+            color: #7f8c8d;
+            text-transform: uppercase;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 28px;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .filters {
+            background: white;
+            padding: 15px 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        select,
+        button {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+
+        .btn-filter {
+            background: #3498db;
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-weight: 500;
+        }
+
+        .table-container {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th,
+        td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid #ecf0f1;
+        }
+
+        th {
+            background-color: #f8f9fa;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        tr:hover {
+            background-color: #fdfdfd;
+        }
+
+        .img-thumbnail {
+            width: 100px;
+            height: auto;
+            border-radius: 4px;
+            cursor: pointer;
+            border: 1px solid #ddd;
+        }
+
+        .article-info a {
+            color: #2980b9;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .article-info a:hover {
+            text-decoration: underline;
+        }
+
+        .badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .badge-success {
+            background: #d5f5e3;
+            color: #27ae60;
+        }
+
+        .badge-error {
+            background: #fadbd8;
+            color: #c0392b;
+        }
+
+        .result-box {
+            background: #f9f9f9;
+            border: 1px dashed #bdc3c7;
+            padding: 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            max-height: 100px;
+            overflow-y: auto;
+            color: #555;
+            word-wrap: break-word;
+        }
+
+        .result-box.error-msg {
+            background: #fdf2e9;
+            border-color: #e67e22;
+            color: #d35400;
+            max-width: 50vw;
+        }
+
+        .btn-ai {
+            background: #9b59b6;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: bold;
+            width: 100%;
+            margin-top: 5px;
+        }
+
+        .btn-ai:hover {
+            background: #8e44ad;
+        }
+
+        .btn-ai:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+        }
+
+        /* Pagination */
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 5px;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        .pagination a,
+        .pagination span {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            text-decoration: none;
+            color: #333;
+            border-radius: 4px;
+            background: white;
+        }
+
+        .pagination a.active {
+            background: #3498db;
+            color: white;
+            border-color: #3498db;
+        }
+
+        .pagination a:hover:not(.active) {
+            background: #f1f1f1;
+        }
+
+        .highlight {
+            background-color: yellow;
+            color: red;
+            font-weight: bold;
+            padding: 0 2px;
+            border-radius: 2px;
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0, 0, 0, 0.9);
+        }
+
+        .modal-content {
+            margin: auto;
+            display: block;
+            max-width: 90%;
+            max-height: 90%;
+            margin-top: 5vh;
+        }
+
+        .close-modal {
+            position: absolute;
+            top: 15px;
+            right: 35px;
+            color: #f1f1f1;
+            font-size: 40px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Kết quả Quét ảnh (bảng <%= table %>)</h1>
+            <a href="/list?table=<%= table %>" class="btn-back"><i class="fas fa-arrow-left"></i> Quay lại Danh sách</a>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-title">Tổng số Ảnh</div>
+                <div class="stat-value">
+                    <%= stats.total_images %>
+                </div>
+            </div>
+            <div class="stat-card warning">
+                <div class="stat-title">Tổng số Bài viết</div>
+                <div class="stat-value">
+                    <%= stats.total_articles %>
+                </div>
+            </div>
+            <div class="stat-card success">
+                <div class="stat-title">Thành công (Đã trích xuất)</div>
+                <div class="stat-value">
+                    <%= stats.total_successes %>
+                </div>
+            </div>
+            <div class="stat-card error">
+                <div class="stat-title">Lỗi (Timeout/Failed)</div>
+                <div class="stat-value">
+                    <%= stats.total_errors %>
+                </div>
+            </div>
+        </div>
+
+        <div class="filters">
+            <form action="/scan-results" method="GET" style="display: flex; gap: 15px; width: 100%;">
+                <select name="table">
+                    <option value="fs_news" <%=table==='fs_news' ? 'selected' : '' %>>fs_news</option>
+                    <option value="fs_contents" <%=table==='fs_contents' ? 'selected' : '' %>>fs_contents</option>
+                </select>
+                <select name="sort">
+                    <option value="">Mặc định (Mới nhất)</option>
+                    <option value="error" <%=sortByError ? 'selected' : '' %>>Đẩy ảnh Lỗi lên đầu</option>
+                </select>
+                <button type="submit" class="btn-filter"><i class="fas fa-filter"></i> Lọc / Sắp xếp</button>
+            </form>
+        </div>
+
+        <div class="table-container">
+            <table>
+                <thead>
+                    <tr>
+                        <th width="80">ID Ảnh</th>
+                        <th width="120">Hình ảnh</th>
+                        <th width="250">Bài viết</th>
+                        <th width="100">Trạng thái</th>
+                        <th>Kết quả / Lỗi</th>
+                        <th width="140">Hành động</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% if (results && results.length> 0) { %>
+                        <% results.forEach(row=> { %>
+                            <tr id="row-<%= row.id %>">
+                                <td>#<%= row.id %>
+                                </td>
+                                <td>
+                                    <img src="<%= row.image_url %>" class="img-thumbnail"
+                                        onclick="openModal('<%= row.image_url %>')">
+                                </td>
+                                <td class="article-info">
+                                    <a href="<%= row.articleUrl %>" target="_blank">
+                                        <%= row.title || 'Bài viết ID: ' + row.article_id %>
+                                    </a>
+                                    <br>
+                                    <span style="font-size: 11px; color: #7f8c8d;">ID: <%= row.article_id %></span>
+                                    <br>
+                                    <a href="<%= row.editUrl %>" target="_blank"
+                                        style="font-size: 11px; color: #e67e22;"><i class="fas fa-edit"></i> Sửa bài
+                                        viết</a>
+                                </td>
+                                <td>
+                                    <% if (row.status==='success' ) { %>
+                                        <span class="badge badge-success" id="badge-<%= row.id %>">Thành công</span>
+                                        <% } else { %>
+                                            <span class="badge badge-error" id="badge-<%= row.id %>">Lỗi</span>
+                                            <% } %>
+                                </td>
+                                <td>
+                                    <div class="result-box <%= row.status === 'error' ? 'error-msg' : '' %>"
+                                        id="res-<%= row.id %>">
+                                        <% if (row.status==='success' ) { %>
+                                            <%- row.text_in_image || '<i>(Không có chữ)</i>' %>
+                                                <% } else { %>
+                                                    <i class="fas fa-exclamation-triangle"></i>
+                                                    <%= row.error_message || 'Lỗi không xác định' %>
+                                                        <% } %>
+                                    </div>
+                                </td>
+                                <td>
+                                    <button class="btn-ai" id="btn-<%= row.id %>"
+                                        onclick="scanSingleImage('<%= row.id %>', '<%= row.article_id %>', '<%= row.table_name %>', '<%= row.image_url %>', '<%= row.title ? encodeURIComponent(row.title) : '' %>', '<%= row.articleUrl %>', '<%= row.editUrl %>')">
+                                        <i class="fas fa-robot"></i> AI Quét ảnh này
+                                    </button>
+                                </td>
+                            </tr>
+                            <% }); %>
+                                <% } else { %>
+                                    <tr>
+                                        <td colspan="6" style="text-align: center; padding: 30px;">Chưa có dữ liệu quét
+                                            ảnh nào trong bảng này.</td>
+                                    </tr>
+                                    <% } %>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination -->
+        <% if (totalPages> 1) { %>
+            <div class="pagination">
+                <% let startPage=Math.max(1, currentPage - 5); let endPage=Math.min(totalPages, currentPage + 5); %>
+
+                    <% if (currentPage> 1) { %>
+                        <a href="/scan-results?table=<%= table %>&sort=<%= sortByError ? 'error' : '' %>&page=1">&laquo;
+                            Đầu</a>
+                        <a
+                            href="/scan-results?table=<%= table %>&sort=<%= sortByError ? 'error' : '' %>&page=<%= currentPage - 1 %>">&lsaquo;</a>
+                        <% } %>
+
+                            <% for (let i=startPage; i <=endPage; i++) { %>
+                                <a href="/scan-results?table=<%= table %>&sort=<%= sortByError ? 'error' : '' %>&page=<%= i %>"
+                                    class="<%= i === currentPage ? 'active' : '' %>">
+                                    <%= i %>
+                                </a>
+                                <% } %>
+
+                                    <% if (currentPage < totalPages) { %>
+                                        <a
+                                            href="/scan-results?table=<%= table %>&sort=<%= sortByError ? 'error' : '' %>&page=<%= currentPage + 1 %>">&rsaquo;</a>
+                                        <a
+                                            href="/scan-results?table=<%= table %>&sort=<%= sortByError ? 'error' : '' %>&page=<%= totalPages %>">Cuối
+                                            &raquo;</a>
+                                        <% } %>
+            </div>
+            <% } %>
+    </div>
+
+    <!-- Image Modal -->
+    <div id="imageModal" class="modal">
+        <span class="close-modal" id="closeModal">&times;</span>
+        <img class="modal-content" id="modalImg">
+    </div>
+
+    <script>
+        // Modal Logic
+        const modal = document.getElementById("imageModal");
+        const modalImg = document.getElementById("modalImg");
+        function openModal(imgSrc) {
+            modal.style.display = "block";
+            modalImg.src = imgSrc;
+        }
+        document.getElementById("closeModal").onclick = function () { modal.style.display = "none"; }
+        modal.onclick = function (event) { if (event.target === modal) modal.style.display = "none"; }
+
+        // Scan logic
+        function scanSingleImage(rowId, articleId, table, imageUrl, titleEncoded, articleUrl, articleEditUrl) {
+            const btn = document.getElementById('btn-' + rowId);
+            const badge = document.getElementById('badge-' + rowId);
+            const resBox = document.getElementById('res-' + rowId);
+            const title = decodeURIComponent(titleEncoded);
+
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang xử lý...';
+            btn.disabled = true;
+
+            fetch('/api/image-error/auto-scan', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    article_id: articleId,
+                    table_name: table,
+                    image_url: imageUrl,
+                    image_type: 'content',
+                    article_title: title,
+                    article_url: articleUrl,
+                    article_edit_url: articleEditUrl
+                })
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        badge.className = 'badge badge-success';
+                        badge.innerText = 'Thành công';
+                        resBox.className = 'result-box';
+                        resBox.innerHTML = data.extracted_text || '<i>(Không có chữ)</i>';
+                    } else {
+                        badge.className = 'badge badge-error';
+                        badge.innerText = 'Lỗi';
+                        resBox.className = 'result-box error-msg';
+                        resBox.innerHTML = '<i class="fas fa-exclamation-triangle"></i> ' + (data.message || 'Lỗi không xác định');
+                    }
+                })
+                .catch(err => {
+                    badge.className = 'badge badge-error';
+                    badge.innerText = 'Lỗi kết nối';
+                    resBox.className = 'result-box error-msg';
+                    resBox.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Lỗi khi gọi API: ' + err.message;
+                })
+                .finally(() => {
+                    btn.innerHTML = '<i class="fas fa-robot"></i> AI Quét ảnh này';
+                    btn.disabled = false;
+                });
+        }
+    </script>
+</body>
+
+</html>

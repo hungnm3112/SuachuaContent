@@ -2,7 +2,11 @@ const ExcelJS = require('exceljs');
 const cheerio = require('cheerio');
 const ArticleModel = require('../models/ArticleModel');
 const ImageErrorModel = require('../models/ImageErrorModel');
+const ImageModel = require('../models/ImageModel');
+const { getActiveRuleSet } = require('../models/RuleSetModel');
+const { textMatchesKeywords, highlightText } = require('../utils/textHelper');
 const { getArticleUrl, getEditUrl, getCreatedDate, getTableConfig } = require('../utils/linkHelper');
+const axios = require('axios'); // Để gọi API sang Python
 const he = require('he');
 
 class ListController {
@@ -50,6 +54,11 @@ class ListController {
             const articleIds = rows.map(r => r.id);
             const errorRecords = await ImageErrorModel.getErrorsForArticles(tableParam, articleIds);
             const errorSet = new Set(errorRecords.map(e => `${e.article_id}_${e.image_url}`));
+            
+            const textRecords = await ImageModel.getAllImageTexts(tableParam, articleIds);
+            const textMap = new Map(textRecords.map(t => [`${t.article_id}_${t.image_url}`, t.text_in_image]));
+            
+            const currentRuleSet = getActiveRuleSet(req);
 
             // Format articles for view
             const articles = rows.map(row => {
@@ -69,10 +78,14 @@ class ListController {
                 
                 const allImages = [];
                 if (avatarUrl) {
+                    const avatarKey = `${row.id}_${avatarUrl}`;
+                    const extracted = textMap.get(avatarKey) || '';
                     allImages.push({
                         url: avatarUrl,
                         type: 'avatar',
-                        isError: errorSet.has(`${row.id}_${avatarUrl}`)
+                        isError: errorSet.has(avatarKey),
+                        extractedText: extracted,
+                        highlightedText: highlightText(extracted, currentRuleSet)
                     });
                 }
                 
@@ -81,10 +94,14 @@ class ListController {
                     const finalSrc = src.startsWith('/') ? `https://suachualaptop24h.com${src}` : src;
                     if (!seen.has(finalSrc)) {
                         seen.add(finalSrc);
+                        const imgKey = `${row.id}_${finalSrc}`;
+                        const extracted = textMap.get(imgKey) || '';
                         allImages.push({
                             url: finalSrc,
                             type: 'content',
-                            isError: errorSet.has(`${row.id}_${finalSrc}`)
+                            isError: errorSet.has(imgKey),
+                            extractedText: extracted,
+                            highlightedText: highlightText(extracted, currentRuleSet)
                         });
                     }
                 }
@@ -212,6 +229,115 @@ class ListController {
             res.json({ success: true });
         } catch (error) {
             console.error('Error toggling image error:', error);
+            res.status(500).json({ success: false, message: error.message });
+        }
+    }
+    
+    static async autoScanImage(req, res) {
+        try {
+            const data = req.body;
+            // data includes: article_id, table_name, image_url, image_type, article_title, article_url, article_edit_url
+            
+            // 1. Gọi sang Python OCR API
+            let ocrResponse;
+            try {
+                ocrResponse = await axios.post('http://localhost:8000/ocr', {
+                    image_url: data.image_url
+                }, { timeout: 300000 }); // Tăng timeout lên 5 phút (300000ms) để chờ Python OCR trên CPU
+            } catch (err) {
+                console.error("Python OCR API Error:", err.message);
+                try {
+                    await ImageModel.saveError(data, "Lỗi khi gọi Python OCR: " + err.message);
+                } catch (dbErr) { console.error("Error saving OCR error to DB:", dbErr); }
+                return res.status(500).json({ success: false, message: "Lỗi OCR: " + err.message });
+            }
+            
+            if (!ocrResponse.data || !ocrResponse.data.success) {
+                const errMsg = ocrResponse.data?.error || "Lỗi khi phân tích ảnh từ OCR";
+                try {
+                    await ImageModel.saveError(data, errMsg);
+                } catch (dbErr) {}
+                return res.status(500).json({ success: false, message: errMsg });
+            }
+            
+            const extractedText = ocrResponse.data.extracted_text;
+            
+            // 2. Dùng textHelper để dò từ khóa cấm
+            const ruleSet = getActiveRuleSet(req);
+            const isError = textMatchesKeywords(extractedText, ruleSet);
+            
+            // 3. Cập nhật trạng thái vào DB
+            data.is_error = isError;
+            data.text_in_image = extractedText;
+            await ImageErrorModel.toggleError(data);
+            await ImageModel.saveText(data);
+            
+            res.json({ 
+                success: true, 
+                is_error: isError,
+                extracted_text: extractedText,
+                highlighted_text: highlightText(extractedText, ruleSet)
+            });
+            
+        } catch (error) {
+            console.error('Error auto scanning image:', error);
+            res.status(500).json({ success: false, message: error.message });
+        }
+    }
+
+    static async getNextBatchForScan(req, res) {
+        try {
+            const tableParam = req.query.table || 'fs_news';
+            const offset = parseInt(req.query.offset) || 0;
+            const limit = 10;
+            
+            // Get 10 articles (passing null for category to get all)
+            const { rows, table, totalCount } = await ArticleModel.getArticlesByCategory(tableParam, null, limit, offset);
+            
+            const articles = rows.map(row => {
+                const url = getArticleUrl(row, table);
+                const editUrl = getEditUrl(row, table);
+                const avatarUrl = row.image ? `https://suachualaptop24h.com/${row.image.replace(/^\/+/, '')}` : null;
+                
+                const contentImages = [];
+                if (row.content) {
+                    const $ = cheerio.load(row.content);
+                    $('img').each((i, el) => {
+                        const src = $(el).attr('src');
+                        if (src) contentImages.push(src);
+                    });
+                }
+                
+                const allImages = [];
+                if (avatarUrl) {
+                    allImages.push({ url: avatarUrl, type: 'avatar' });
+                }
+                
+                const seen = new Set(avatarUrl ? [avatarUrl] : []);
+                for (const src of contentImages) {
+                    const finalSrc = src.startsWith('/') ? `https://suachualaptop24h.com${src}` : src;
+                    if (!seen.has(finalSrc)) {
+                        seen.add(finalSrc);
+                        allImages.push({ url: finalSrc, type: 'content' });
+                    }
+                }
+                
+                return {
+                    id: row.id,
+                    title: row.title,
+                    url: url,
+                    editUrl: editUrl,
+                    images: allImages
+                };
+            });
+            
+            res.json({
+                success: true,
+                totalCount,
+                articles
+            });
+        } catch (error) {
+            console.error('Error in getNextBatchForScan:', error);
             res.status(500).json({ success: false, message: error.message });
         }
     }

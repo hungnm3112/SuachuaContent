@@ -155,17 +155,23 @@
             display: flex;
             gap: 10px;
         }
-        .btn-view, .btn-edit {
+        .btn-view, .btn-edit, .btn-scan-all {
             padding: 6px 12px;
             border-radius: 4px;
             text-decoration: none;
             color: white;
             font-size: 13px;
             transition: opacity 0.2s;
+            border: none;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
         }
         .btn-view { background-color: #3498db; }
         .btn-edit { background-color: #f39c12; }
-        .btn-view:hover, .btn-edit:hover { opacity: 0.9; }
+        .btn-scan-all { background-color: #8e44ad; }
+        .btn-view:hover, .btn-edit:hover, .btn-scan-all:hover { opacity: 0.9; }
 
         .section-body { padding: 20px; }
         .image-grid {
@@ -226,17 +232,35 @@
         .action-row {
             display: flex;
             align-items: center;
-            justify-content: center;
+            justify-content: space-between;
             margin-top: auto;
+            flex-wrap: wrap;
+            gap: 10px;
         }
         .eye-icon {
             color: #3498db;
             cursor: pointer;
-            margin-left: 10px;
             font-size: 16px;
             transition: color 0.2s;
         }
         .eye-icon:hover { color: #2980b9; }
+        
+        .btn-scan-single {
+            background-color: #9b59b6;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 11px;
+            cursor: pointer;
+            transition: background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            width: 100%;
+            justify-content: center;
+        }
+        .btn-scan-single:hover { background-color: #8e44ad; }
         
         .no-data {
             text-align: center;
@@ -246,6 +270,53 @@
             color: #7f8c8d;
             font-size: 18px;
         }
+
+        .highlight {
+            background-color: yellow;
+            color: red;
+            font-weight: bold;
+            padding: 0 2px;
+            border-radius: 2px;
+        }
+        
+        .extracted-text-box {
+            font-size: 11px;
+            text-align: left;
+            background: #f9f9f9;
+            border: 1px dashed #bdc3c7;
+            padding: 8px;
+            margin-top: 10px;
+            border-radius: 4px;
+            max-height: 100px;
+            overflow-y: auto;
+            color: #555;
+            word-wrap: break-word;
+        }
+        
+        .batch-scan-panel {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            padding: 15px;
+            width: 350px;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            border-top: 4px solid #8e44ad;
+        }
+        .batch-scan-panel h3 { margin: 0 0 5px 0; font-size: 15px; color: #2c3e50; }
+        .batch-scan-panel .progress-container { width: 100%; background: #ecf0f1; border-radius: 4px; overflow: hidden; height: 10px; }
+        .batch-scan-panel .progress-bar { width: 0%; background: #8e44ad; height: 100%; transition: width 0.3s; }
+        .batch-scan-panel .status { font-size: 12px; color: #7f8c8d; min-height: 18px; }
+        .batch-scan-panel .actions { display: flex; gap: 10px; margin-top: 5px; }
+        .batch-scan-panel .btn { flex: 1; padding: 6px; border: none; border-radius: 4px; cursor: pointer; color: white; font-weight: bold; font-size: 12px; }
+        .btn-start { background: #3498db; }
+        .btn-pause { background: #e74c3c; }
+        .btn-reset { background: #95a5a6; }
         
         /* Modal Styles */
         .modal {
@@ -420,11 +491,14 @@
                                 </div>
                             </div>
                             <div class="section-actions">
+                                <button type="button" class="btn-scan-all" onclick="autoScanAllImages('<%= article.id %>')">
+                                    <i class="fas fa-robot"></i> AI Quét tất cả
+                                </button>
                                 <a href="<%= article.url %>" target="_blank" class="btn-view"><i class="fas fa-eye"></i> View</a>
                                 <a href="<%= article.editUrl %>" target="_blank" class="btn-edit"><i class="fas fa-edit"></i> Edit</a>
                             </div>
                         </div>
-                        <div class="section-body">
+                        <div class="section-body" id="section-body-<%= article.id %>">
                             <% if (!article.images || article.images.length === 0) { %>
                                 <div style="color: #95a5a6; font-style: italic;">Không tìm thấy ảnh nào trong bài viết.</div>
                             <% } else { %>
@@ -436,14 +510,27 @@
                                             <img src="<%= img.url %>" alt="Image" loading="lazy" onclick="openModal('<%= img.url %>')" onerror="this.src='https://placehold.co/300x200?text=Error'">
                                             
                                             <div class="action-row">
-                                                <label class="checkbox-container">
-                                                    <input type="checkbox" 
-                                                           <%= img.isError ? 'checked' : '' %> 
-                                                           onchange="toggleError('<%= article.id %>', '<%= img.url %>', this.checked, '<%= img.type %>', '<%= article.title.replace(/'/g, "\\'") %>', '<%= article.url %>', '<%= article.editUrl %>', 'img-item-<%= article.id %>-<%= index %>')">
-                                                    Đánh dấu lỗi
-                                                </label>
-                                                <i class="fas fa-eye eye-icon" onclick="openModal('<%= img.url %>')" title="Phóng to ảnh"></i>
+                                                <div style="display: flex; align-items: center; gap: 8px; width: 100%; justify-content: center;">
+                                                    <label class="checkbox-container">
+                                                        <input type="checkbox" id="chk-<%= article.id %>-<%= index %>"
+                                                               <%= img.isError ? 'checked' : '' %> 
+                                                               onchange="toggleError('<%= article.id %>', '<%= img.url %>', this.checked, '<%= img.type %>', '<%= article.title.replace(/'/g, "\\'") %>', '<%= article.url %>', '<%= article.editUrl %>', 'img-item-<%= article.id %>-<%= index %>')">
+                                                        Lỗi
+                                                    </label>
+                                                    <i class="fas fa-eye eye-icon" onclick="openModal('<%= img.url %>')" title="Phóng to ảnh"></i>
+                                                </div>
+                                                <button type="button" class="btn-scan-single" id="btn-scan-<%= article.id %>-<%= index %>" 
+                                                        onclick="return autoScanSingleImage('<%= article.id %>', '<%= img.url %>', '<%= img.type %>', '<%= article.title.replace(/'/g, "\\'") %>', '<%= article.url %>', '<%= article.editUrl %>', 'img-item-<%= article.id %>-<%= index %>', 'btn-scan-<%= article.id %>-<%= index %>', 'chk-<%= article.id %>-<%= index %>', 'ext-txt-<%= article.id %>-<%= index %>')">
+                                                    <i class="fas fa-robot"></i> AI Quét ảnh này
+                                                </button>
                                             </div>
+                                            <% if (img.highlightedText) { %>
+                                                <div class="extracted-text-box" id="ext-txt-<%= article.id %>-<%= index %>">
+                                                    <%- img.highlightedText %>
+                                                </div>
+                                            <% } else { %>
+                                                <div class="extracted-text-box" id="ext-txt-<%= article.id %>-<%= index %>" style="display: none;"></div>
+                                            <% } %>
                                         </div>
                                     <% }); %>
                                 </div>
@@ -487,6 +574,21 @@
     <div id="imageModal" class="modal">
       <span class="close-modal" id="closeModal">&times;</span>
       <img class="modal-content" id="modalImg">
+    </div>
+
+    <!-- Batch Scan Panel -->
+    <div class="batch-scan-panel" id="batchScanPanel">
+        <h3>Tiến trình Quét tự động Toàn bộ DB</h3>
+        <div class="progress-container">
+            <div class="progress-bar" id="batchProgressBar"></div>
+        </div>
+        <div class="status" id="batchStatus">Đang chờ: 0 / 0 bài viết (0%)</div>
+        <div class="status" id="batchSubStatus" style="color: #d35400; font-style: italic;"></div>
+        <div class="actions">
+            <button class="btn btn-start" id="btnBatchStart" onclick="startBatchScan()">Bắt đầu</button>
+            <button class="btn btn-pause" id="btnBatchPause" onclick="pauseBatchScan()" style="display: none;">Tạm dừng</button>
+            <button class="btn btn-reset" id="btnBatchReset" onclick="resetBatchScan()">Reset</button>
+        </div>
     </div>
 
     <script>
@@ -542,7 +644,6 @@
                 if (!data.success) {
                     console.error('Failed to toggle error:', data.message);
                     alert('Lỗi khi lưu trạng thái ảnh. Vui lòng thử lại.');
-                    // Revert UI if failed
                     document.querySelector(`#${elementId} input[type="checkbox"]`).checked = !isError;
                     if (!isError) itemDiv.classList.add('error');
                     else itemDiv.classList.remove('error');
@@ -552,6 +653,88 @@
                 console.error('Error:', error);
                 alert('Có lỗi xảy ra khi gọi API.');
             });
+        }
+        
+        function autoScanSingleImage(articleId, imageUrl, imageType, articleTitle, articleUrl, articleEditUrl, elementId, btnId, chkId, extTxtId) {
+            const table = document.getElementById('tableSelect').value;
+            const btn = document.getElementById(btnId);
+            const originalBtnHtml = btn.innerHTML;
+            
+            // Loading state
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang phân tích...';
+            btn.disabled = true;
+            
+            return fetch('/api/image-error/auto-scan', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    article_id: articleId,
+                    table_name: table,
+                    image_url: imageUrl,
+                    image_type: imageType,
+                    article_title: articleTitle,
+                    article_url: articleUrl,
+                    article_edit_url: articleEditUrl
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                btn.innerHTML = originalBtnHtml;
+                btn.disabled = false;
+                
+                if (data.success) {
+                    const chk = document.getElementById(chkId);
+                    const itemDiv = document.getElementById(elementId);
+                    
+                    chk.checked = data.is_error;
+                    if (data.is_error) {
+                        itemDiv.classList.add('error');
+                    } else {
+                        itemDiv.classList.remove('error');
+                    }
+                    
+                    const extTxtDiv = document.getElementById(extTxtId);
+                    if (extTxtDiv) {
+                        if (data.highlighted_text) {
+                            extTxtDiv.innerHTML = data.highlighted_text;
+                            extTxtDiv.style.display = 'block';
+                        } else {
+                            extTxtDiv.innerHTML = '(Không tìm thấy text)';
+                            extTxtDiv.style.display = 'block';
+                        }
+                    }
+                    
+                    // Xóa alert để không bị spam popup khi dùng nút "Quét tất cả"
+                    // const statusText = data.is_error ? 'Đã phát hiện từ khóa cấm trong ảnh!' : 'Ảnh an toàn, không chứa từ khóa cấm.';
+                    // alert(statusText);
+                } else {
+                    alert('Lỗi khi quét: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('Error auto scan:', error);
+                btn.innerHTML = originalBtnHtml;
+                btn.disabled = false;
+                alert('Lỗi kết nối tới Server.');
+            });
+        }
+        
+        async function autoScanAllImages(articleId) {
+            const sectionBody = document.getElementById(`section-body-${articleId}`);
+            const scanButtons = sectionBody.querySelectorAll('.btn-scan-single');
+            
+            if (scanButtons.length === 0) {
+                alert('Không có ảnh nào để quét!');
+                return;
+            }
+            
+            // Trigger click on scan buttons sequentially to prevent OCR server overload
+            for (let i = 0; i < scanButtons.length; i++) {
+                const btn = scanButtons[i];
+                if (typeof btn.onclick === 'function') {
+                    await btn.onclick();
+                }
+            }
         }
 
         function jumpToPage() {
@@ -567,6 +750,124 @@
         document.getElementById('jumpPageInput')?.addEventListener('keyup', function(event) {
             if (event.key === 'Enter') {
                 jumpToPage();
+            }
+        });
+        
+        // --- BATCH SCAN LOGIC ---
+        let isBatchScanning = false;
+        
+        async function startBatchScan() {
+            isBatchScanning = true;
+            document.getElementById('btnBatchStart').style.display = 'none';
+            document.getElementById('btnBatchPause').style.display = 'block';
+            
+            await processBatchLoop();
+        }
+        
+        function pauseBatchScan() {
+            isBatchScanning = false;
+            document.getElementById('btnBatchStart').style.display = 'block';
+            document.getElementById('btnBatchStart').innerText = 'Tiếp tục';
+            document.getElementById('btnBatchPause').style.display = 'none';
+            document.getElementById('batchStatus').innerText += ' (Đã tạm dừng)';
+        }
+        
+        function resetBatchScan() {
+            if (isBatchScanning) pauseBatchScan();
+            const table = document.getElementById('tableSelect').value;
+            localStorage.removeItem(`batch_scan_offset_${table}`);
+            document.getElementById('btnBatchStart').innerText = 'Bắt đầu';
+            document.getElementById('batchStatus').innerText = 'Đang chờ: 0 / 0 bài viết (0%)';
+            document.getElementById('batchProgressBar').style.width = '0%';
+            document.getElementById('batchSubStatus').innerText = '';
+            document.getElementById('btnBatchStart').style.display = 'block';
+        }
+
+        async function processBatchLoop() {
+            const table = document.getElementById('tableSelect').value;
+            let offset = parseInt(localStorage.getItem(`batch_scan_offset_${table}`) || '0');
+            
+            while (isBatchScanning) {
+                try {
+                    document.getElementById('batchSubStatus').innerText = `Đang tải 10 bài viết tiếp theo từ vị trí ${offset}...`;
+                    const res = await fetch(`/api/image-error/batch-next?table=${table}&offset=${offset}`);
+                    const data = await res.json();
+                    
+                    if (!data.success) {
+                        alert('Lỗi lấy dữ liệu: ' + data.message);
+                        pauseBatchScan();
+                        break;
+                    }
+                    
+                    if (data.articles.length === 0) {
+                        document.getElementById('batchSubStatus').innerText = 'Hoàn thành quét toàn bộ!';
+                        document.getElementById('batchProgressBar').style.width = '100%';
+                        pauseBatchScan();
+                        document.getElementById('btnBatchStart').style.display = 'none'; // Done
+                        break;
+                    }
+                    
+                    for (let i = 0; i < data.articles.length; i++) {
+                        if (!isBatchScanning) break;
+                        const article = data.articles[i];
+                        
+                        // Update progress bar per article
+                        const percent = Math.min(100, Math.round(((offset + i) / data.totalCount) * 100));
+                        document.getElementById('batchStatus').innerText = `Đã quét: ${offset + i} / ${data.totalCount} bài viết (${percent}%)`;
+                        document.getElementById('batchProgressBar').style.width = `${percent}%`;
+                        
+                        if (article.images && article.images.length > 0) {
+                            for (let j = 0; j < article.images.length; j++) {
+                                if (!isBatchScanning) break;
+                                const img = article.images[j];
+                                document.getElementById('batchSubStatus').innerText = `[Bài ID: ${article.id}] Đang quét ảnh ${j+1}/${article.images.length}...`;
+                                
+                                // Call Python OCR for this image using existing API endpoint
+                                try {
+                                    // Notice: we don't need to update UI for these images since they might not be on the current page,
+                                    // we just let the API run in the background and save to DB
+                                    await fetch('/api/image-error/auto-scan', {
+                                        method: 'POST',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({
+                                            article_id: article.id,
+                                            table_name: table,
+                                            image_url: img.url,
+                                            image_type: img.type,
+                                            article_title: article.title,
+                                            article_url: article.url,
+                                            article_edit_url: article.editUrl
+                                        })
+                                    });
+                                } catch (err) {
+                                    console.error('Error scanning image in batch:', err);
+                                    // Ignore error and continue
+                                }
+                            }
+                        }
+                    }
+                    
+                    if (!isBatchScanning) break;
+                    
+                    // Batch complete, increment offset and save to local storage
+                    offset += data.articles.length;
+                    localStorage.setItem(`batch_scan_offset_${table}`, offset.toString());
+                    
+                } catch (err) {
+                    console.error('Lỗi batch loop:', err);
+                    pauseBatchScan();
+                    break;
+                }
+            }
+        }
+        
+        // Init UI on load
+        window.addEventListener('DOMContentLoaded', () => {
+            const table = document.getElementById('tableSelect').value;
+            const savedOffset = localStorage.getItem(`batch_scan_offset_${table}`);
+            if (savedOffset) {
+                document.getElementById('btnBatchStart').innerText = 'Tiếp tục';
+                document.getElementById('batchStatus').innerText = `Có tiến trình dở dang ở vị trí: ${savedOffset}`;
             }
         });
     </script>

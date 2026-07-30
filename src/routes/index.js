@@ -5,6 +5,7 @@ const ExportController = require('../controllers/ExportController');
 const LiveCheckController = require('../controllers/LiveCheckController');
 const AiController = require('../controllers/AiController');
 const ListController = require('../controllers/ListController');
+const ScanResultController = require('../controllers/ScanResultController');
 
 const router = express.Router();
 
@@ -17,6 +18,10 @@ router.get('/export', ExportController.getExport);
 router.get('/list', ListController.getIndex);
 router.get('/list/export', ListController.getExportList);
 router.post('/api/image-error/toggle', express.json(), ListController.toggleImageError);
+router.post('/api/image-error/auto-scan', express.json(), ListController.autoScanImage);
+router.get('/api/image-error/batch-next', ListController.getNextBatchForScan);
+
+router.get('/scan-results', ScanResultController.getIndex);
 
 router.get('/live-check', LiveCheckController.getIndex);
 router.get('/api/live-check-stream', LiveCheckController.streamCheck);

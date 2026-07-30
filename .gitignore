@@ -6,3 +6,12 @@ backup_temp/
 server/node_modules/
 .vscode/
 storage
+
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.env
