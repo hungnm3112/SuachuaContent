@@ -11,15 +11,17 @@ class ImageModel {
                 text_in_image TEXT COMMENT 'Text trích xuất từ ảnh',
                 status VARCHAR(20) DEFAULT 'success' COMMENT 'Trạng thái xử lý (success/error)',
                 error_message TEXT COMMENT 'Nội dung lỗi nếu có',
+                isFixed BOOLEAN DEFAULT FALSE COMMENT 'Trạng thái người dùng đã fix hay chưa',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         `;
         try {
             await pool.query(sql);
             
-            // Đảm bảo không mất dữ liệu cũ: Tự động thêm 2 cột mới nếu chưa có
+            // Đảm bảo không mất dữ liệu cũ: Tự động thêm các cột mới nếu chưa có
             try { await pool.query("ALTER TABLE hungnm_image ADD COLUMN status VARCHAR(20) DEFAULT 'success'"); } catch (e) {}
             try { await pool.query("ALTER TABLE hungnm_image ADD COLUMN error_message TEXT"); } catch (e) {}
+            try { await pool.query("ALTER TABLE hungnm_image ADD COLUMN isFixed BOOLEAN DEFAULT FALSE"); } catch (e) {}
             
             console.log("Table 'hungnm_image' checked/created successfully.");
         } catch (error) {
@@ -94,28 +96,73 @@ class ImageModel {
         return rows[0] || { total_images: 0, total_articles: 0, total_errors: 0, total_successes: 0 };
     }
 
-    static async getPaginatedResults(tableParam, limit, offset, sortByError) {
-        // sortByError: true means ORDER BY status='error' DESC, created_at DESC
-        const orderBy = sortByError ? "ORDER BY (hi.status = 'error') DESC, hi.id DESC" : "ORDER BY hi.id DESC";
-        
+    static async getResultsByFilter(tableParam, filterType, limit, offset, ruleSet, searchKeyword) {
+        let whereClause = "hi.table_name = ?";
+        let orderBy = "ORDER BY a.created_time DESC, hi.id DESC";
+        const params = [tableParam];
+
+        if (filterType === 'error_all') {
+            orderBy = "ORDER BY (hi.status = 'error') DESC, a.created_time DESC, hi.id DESC";
+        } else if (filterType === 'error_404') {
+            whereClause += " AND hi.status = 'error' AND hi.error_message LIKE '%404%'";
+        } else if (filterType === 'error_timeout') {
+            whereClause += " AND hi.status = 'error' AND hi.error_message LIKE '%Timeout%'";
+        } else if (filterType === 'error_invalid_url') {
+            whereClause += " AND hi.status = 'error' AND hi.error_message LIKE '%Invalid URL%'";
+        } else if (filterType === 'error_decode') {
+            whereClause += " AND hi.status = 'error' AND hi.error_message LIKE '%decode%'";
+        } else if (filterType === 'success') {
+            whereClause += " AND hi.status = 'success'";
+        } else if (filterType === 'error_keyword') {
+            // Đối với keyword, lấy toàn bộ bản ghi success để filter trên Node.js
+            whereClause += " AND hi.status = 'success'";
+        }
+
+        if (searchKeyword && searchKeyword.trim() !== '') {
+            const likeStr = '%' + searchKeyword.trim() + '%';
+            whereClause += " AND (hi.text_in_image LIKE ? OR hi.error_message LIKE ?)";
+            params.push(likeStr, likeStr);
+        }
+
         const sql = `
-            SELECT hi.*, a.title, a.alias, a.category_alias 
+            SELECT hi.*, a.title, a.alias, a.category_alias, a.created_time 
             FROM hungnm_image hi
             LEFT JOIN ${tableParam} a ON hi.article_id = a.id
-            WHERE hi.table_name = ?
+            WHERE ${whereClause}
             ${orderBy}
-            LIMIT ? OFFSET ?
+            ${filterType === 'error_keyword' ? '' : 'LIMIT ? OFFSET ?'}
         `;
         
-        const countSql = `SELECT COUNT(*) as total FROM hungnm_image WHERE table_name = ?`;
+        const countSql = `SELECT COUNT(*) as total FROM hungnm_image hi WHERE ${whereClause}`;
         
-        const [rows] = await pool.query(sql, [tableParam, limit, offset]);
-        const [countRows] = await pool.query(countSql, [tableParam]);
-        
-        return {
-            rows,
-            totalCount: countRows[0].total
-        };
+        if (filterType !== 'error_keyword') {
+            const countParams = [...params];
+            params.push(limit, offset);
+            const [rows] = await pool.query(sql, params);
+            const [countRows] = await pool.query(countSql, countParams);
+            return {
+                rows,
+                totalCount: countRows[0].total
+            };
+        } else {
+            // Lấy tất cả ảnh success và filter bằng JS
+            const [allRows] = await pool.query(sql, params);
+            const { textMatchesKeywords } = require('../utils/textHelper');
+            const errorRows = allRows.filter(row => textMatchesKeywords(row.text_in_image, ruleSet));
+            
+            // Phân trang trên mảng kết quả
+            const paginatedRows = errorRows.slice(offset, offset + limit);
+            
+            return {
+                rows: paginatedRows,
+                totalCount: errorRows.length
+            };
+        }
+    }
+
+    static async markAsFixed(id) {
+        const sql = `UPDATE hungnm_image SET isFixed = TRUE WHERE id = ?`;
+        await pool.query(sql, [id]);
     }
 }
 

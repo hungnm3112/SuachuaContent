@@ -171,6 +171,11 @@
             color: #27ae60;
         }
 
+        .badge-warning {
+            background: #fcf3cf;
+            color: #d35400;
+        }
+
         .badge-error {
             background: #fadbd8;
             color: #c0392b;
@@ -327,11 +332,24 @@
                     <option value="fs_news" <%=table==='fs_news' ? 'selected' : '' %>>fs_news</option>
                     <option value="fs_contents" <%=table==='fs_contents' ? 'selected' : '' %>>fs_contents</option>
                 </select>
-                <select name="sort">
-                    <option value="">Mặc định (Mới nhất)</option>
-                    <option value="error" <%=sortByError ? 'selected' : '' %>>Đẩy ảnh Lỗi lên đầu</option>
+                <select name="filter">
+                    <option value="">Tất cả (Mặc định)</option>
+                    <option value="success" <%=filterType==='success' ? 'selected' : '' %>>Ảnh đã quét thành công</option>
+                    <option value="error_all" <%=filterType==='error_all' ? 'selected' : '' %>>Tất cả ảnh Lỗi (Đẩy lên đầu)</option>
+                    <option value="error_404" <%=filterType==='error_404' ? 'selected' : '' %>>Lỗi 404 (Ảnh không tồn tại)</option>
+                    <option value="error_timeout" <%=filterType==='error_timeout' ? 'selected' : '' %>>Lỗi Timeout (Kết nối quá hạn)</option>
+                    <option value="error_invalid_url" <%=filterType==='error_invalid_url' ? 'selected' : '' %>>Lỗi Invalid URL (Sai cú pháp link)</option>
+                    <option value="error_decode" <%=filterType==='error_decode' ? 'selected' : '' %>>Lỗi Decode (File hỏng)</option>
+                    <option value="error_keyword" <%=filterType==='error_keyword' ? 'selected' : '' %>>Lỗi vi phạm Từ khóa cấm</option>
                 </select>
-                <button type="submit" class="btn-filter"><i class="fas fa-filter"></i> Lọc / Sắp xếp</button>
+                <select name="limit">
+                    <option value="50" <%= limit === 50 ? 'selected' : '' %>>50 kết quả/trang</option>
+                    <option value="100" <%= limit === 100 ? 'selected' : '' %>>100 kết quả/trang</option>
+                    <option value="200" <%= limit === 200 ? 'selected' : '' %>>200 kết quả/trang</option>
+                    <option value="500" <%= limit === 500 ? 'selected' : '' %>>500 kết quả/trang</option>
+                </select>
+                <input type="text" name="search" placeholder="Tìm kiếm text hoặc lỗi..." value="<%= searchKeyword %>" style="width: 250px;">
+                <button type="submit" class="btn-filter"><i class="fas fa-search"></i> Lọc / Tìm kiếm</button>
             </form>
         </div>
 
@@ -339,19 +357,20 @@
             <table>
                 <thead>
                     <tr>
-                        <th width="80">ID Ảnh</th>
-                        <th width="120">Hình ảnh</th>
-                        <th width="250">Bài viết</th>
-                        <th width="100">Trạng thái</th>
+                        <th>ID Bài viết</th>
+                        <th>Hình ảnh</th>
+                        <th>Bài viết / Link</th>
+                        <th>Ngày đăng</th>
+                        <th>Trạng thái</th>
                         <th>Kết quả / Lỗi</th>
-                        <th width="140">Hành động</th>
+                        <th>Hành động</th>
                     </tr>
                 </thead>
                 <tbody>
                     <% if (results && results.length> 0) { %>
                         <% results.forEach(row=> { %>
                             <tr id="row-<%= row.id %>">
-                                <td>#<%= row.id %>
+                                <td>#<%= row.article_id %>
                                 </td>
                                 <td>
                                     <img src="<%= row.image_url %>" class="img-thumbnail"
@@ -359,34 +378,47 @@
                                 </td>
                                 <td class="article-info">
                                     <a href="<%= row.articleUrl %>" target="_blank">
-                                        <%= row.title || 'Bài viết ID: ' + row.article_id %>
+                                        <%= row.title || '(Bài viết không có tiêu đề)' %>
                                     </a>
-                                    <br>
-                                    <span style="font-size: 11px; color: #7f8c8d;">ID: <%= row.article_id %></span>
                                     <br>
                                     <a href="<%= row.editUrl %>" target="_blank"
                                         style="font-size: 11px; color: #e67e22;"><i class="fas fa-edit"></i> Sửa bài
                                         viết</a>
                                 </td>
                                 <td>
+                                    <span style="font-size: 13px; color: #555;"><i class="far fa-calendar-alt"></i> <%= row.formattedDate %></span>
+                                </td>
+                                <td>
                                     <% if (row.status==='success' ) { %>
                                         <span class="badge badge-success" id="badge-<%= row.id %>">Thành công</span>
-                                        <% } else { %>
-                                            <span class="badge badge-error" id="badge-<%= row.id %>">Lỗi</span>
-                                            <% } %>
+                                        <% if (row.isKeywordViolation) { %>
+                                            <span class="badge badge-warning" style="margin-left: 5px;">Vi phạm từ khóa</span>
+                                        <% } %>
+                                    <% } else { %>
+                                        <span class="badge badge-error" id="badge-<%= row.id %>">Lỗi</span>
+                                    <% } %>
                                 </td>
                                 <td>
                                     <div class="result-box <%= row.status === 'error' ? 'error-msg' : '' %>"
                                         id="res-<%= row.id %>">
                                         <% if (row.status==='success' ) { %>
-                                            <%- row.text_in_image || '<i>(Không có chữ)</i>' %>
-                                                <% } else { %>
-                                                    <i class="fas fa-exclamation-triangle"></i>
-                                                    <%= row.error_message || 'Lỗi không xác định' %>
-                                                        <% } %>
+                                            <%- row.displayHtml || '<i>(Không có chữ)</i>' %>
+                                        <% } else { %>
+                                            <i class="fas fa-exclamation-triangle"></i>
+                                            <%= row.error_message || 'Lỗi không xác định' %>
+                                        <% } %>
                                     </div>
                                 </td>
                                 <td>
+                                    <% if (row.isFixed) { %>
+                                        <button class="btn-ai" style="background-color: #27ae60; cursor: default; margin-bottom: 5px;" disabled>
+                                            <i class="fas fa-check"></i> Đã fix
+                                        </button>
+                                    <% } else { %>
+                                        <button class="btn-ai" style="background-color: #e67e22; margin-bottom: 5px;" id="fix-btn-<%= row.id %>" onclick="markImageFixed('<%= row.id %>')">
+                                            <i class="fas fa-wrench"></i> Đã fix
+                                        </button>
+                                    <% } %>
                                     <button class="btn-ai" id="btn-<%= row.id %>"
                                         onclick="scanSingleImage('<%= row.id %>', '<%= row.article_id %>', '<%= row.table_name %>', '<%= row.image_url %>', '<%= row.title ? encodeURIComponent(row.title) : '' %>', '<%= row.articleUrl %>', '<%= row.editUrl %>')">
                                         <i class="fas fa-robot"></i> AI Quét ảnh này
@@ -410,25 +442,20 @@
                 <% let startPage=Math.max(1, currentPage - 5); let endPage=Math.min(totalPages, currentPage + 5); %>
 
                     <% if (currentPage> 1) { %>
-                        <a href="/scan-results?table=<%= table %>&sort=<%= sortByError ? 'error' : '' %>&page=1">&laquo;
-                            Đầu</a>
-                        <a
-                            href="/scan-results?table=<%= table %>&sort=<%= sortByError ? 'error' : '' %>&page=<%= currentPage - 1 %>">&lsaquo;</a>
+                        <a href="/scan-results?table=<%= table %>&filter=<%= filterType %>&limit=<%= limit %>&search=<%= encodeURIComponent(searchKeyword) %>&page=1">&laquo; Đầu</a>
+                        <a href="/scan-results?table=<%= table %>&filter=<%= filterType %>&limit=<%= limit %>&search=<%= encodeURIComponent(searchKeyword) %>&page=<%= currentPage - 1 %>">&lsaquo;</a>
                         <% } %>
 
                             <% for (let i=startPage; i <=endPage; i++) { %>
-                                <a href="/scan-results?table=<%= table %>&sort=<%= sortByError ? 'error' : '' %>&page=<%= i %>"
+                                <a href="/scan-results?table=<%= table %>&filter=<%= filterType %>&limit=<%= limit %>&search=<%= encodeURIComponent(searchKeyword) %>&page=<%= i %>"
                                     class="<%= i === currentPage ? 'active' : '' %>">
                                     <%= i %>
                                 </a>
                                 <% } %>
 
                                     <% if (currentPage < totalPages) { %>
-                                        <a
-                                            href="/scan-results?table=<%= table %>&sort=<%= sortByError ? 'error' : '' %>&page=<%= currentPage + 1 %>">&rsaquo;</a>
-                                        <a
-                                            href="/scan-results?table=<%= table %>&sort=<%= sortByError ? 'error' : '' %>&page=<%= totalPages %>">Cuối
-                                            &raquo;</a>
+                                        <a href="/scan-results?table=<%= table %>&filter=<%= filterType %>&limit=<%= limit %>&search=<%= encodeURIComponent(searchKeyword) %>&page=<%= currentPage + 1 %>">&rsaquo;</a>
+                                        <a href="/scan-results?table=<%= table %>&filter=<%= filterType %>&limit=<%= limit %>&search=<%= encodeURIComponent(searchKeyword) %>&page=<%= totalPages %>">Cuối &raquo;</a>
                                         <% } %>
             </div>
             <% } %>
@@ -450,6 +477,35 @@
         }
         document.getElementById("closeModal").onclick = function () { modal.style.display = "none"; }
         modal.onclick = function (event) { if (event.target === modal) modal.style.display = "none"; }
+
+        // Fix logic
+        function markImageFixed(id) {
+            const btn = document.getElementById('fix-btn-' + id);
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang xử lý...';
+            btn.disabled = true;
+
+            fetch('/api/image-error/fix', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id: id })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    btn.innerHTML = '<i class="fas fa-check"></i> Đã fix';
+                    btn.style.backgroundColor = '#27ae60';
+                } else {
+                    alert('Lỗi: ' + data.message);
+                    btn.innerHTML = '<i class="fas fa-wrench"></i> Đã fix';
+                    btn.disabled = false;
+                }
+            })
+            .catch(err => {
+                alert('Lỗi kết nối: ' + err.message);
+                btn.innerHTML = '<i class="fas fa-wrench"></i> Đã fix';
+                btn.disabled = false;
+            });
+        }
 
         // Scan logic
         function scanSingleImage(rowId, articleId, table, imageUrl, titleEncoded, articleUrl, articleEditUrl) {

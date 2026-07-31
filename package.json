@@ -4,7 +4,8 @@
   "description": "Content checker root",
   "scripts": {
     "dev": "nodemon --ignore keywords/ src/server.js",
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "groundtruth:gen": "node scripts/generate_groundtruth.js"
   },
   "dependencies": {
     "axios": "^1.18.1",

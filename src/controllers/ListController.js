@@ -232,35 +232,37 @@ class ListController {
             res.status(500).json({ success: false, message: error.message });
         }
     }
+
+    static async markImageFixed(req, res) {
+        try {
+            const { id } = req.body;
+            if (!id) return res.status(400).json({ success: false, message: 'Missing image ID' });
+            
+            await ImageModel.markAsFixed(id);
+            res.json({ success: true });
+        } catch (error) {
+            console.error('Error marking image as fixed:', error);
+            res.status(500).json({ success: false, message: error.message });
+        }
+    }
     
     static async autoScanImage(req, res) {
         try {
             const data = req.body;
             // data includes: article_id, table_name, image_url, image_type, article_title, article_url, article_edit_url
             
-            // 1. Gọi sang Python OCR API
-            let ocrResponse;
+            // 1. Gọi NodeJS Google Translate OCR Service
+            let extractedText;
             try {
-                ocrResponse = await axios.post('http://localhost:8000/ocr', {
-                    image_url: data.image_url
-                }, { timeout: 300000 }); // Tăng timeout lên 5 phút (300000ms) để chờ Python OCR trên CPU
+                const GoogleOcrService = require('../services/GoogleOcrService');
+                extractedText = await GoogleOcrService.extractText(data.image_url);
             } catch (err) {
-                console.error("Python OCR API Error:", err.message);
+                console.error("Google OCR Error:", err.message);
                 try {
-                    await ImageModel.saveError(data, "Lỗi khi gọi Python OCR: " + err.message);
+                    await ImageModel.saveError(data, "Lỗi khi quét ảnh: " + err.message);
                 } catch (dbErr) { console.error("Error saving OCR error to DB:", dbErr); }
                 return res.status(500).json({ success: false, message: "Lỗi OCR: " + err.message });
             }
-            
-            if (!ocrResponse.data || !ocrResponse.data.success) {
-                const errMsg = ocrResponse.data?.error || "Lỗi khi phân tích ảnh từ OCR";
-                try {
-                    await ImageModel.saveError(data, errMsg);
-                } catch (dbErr) {}
-                return res.status(500).json({ success: false, message: errMsg });
-            }
-            
-            const extractedText = ocrResponse.data.extracted_text;
             
             // 2. Dùng textHelper để dò từ khóa cấm
             const ruleSet = getActiveRuleSet(req);
