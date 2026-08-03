@@ -11,17 +11,17 @@ class ImageModel {
                 text_in_image TEXT COMMENT 'Text trích xuất từ ảnh',
                 status VARCHAR(20) DEFAULT 'success' COMMENT 'Trạng thái xử lý (success/error)',
                 error_message TEXT COMMENT 'Nội dung lỗi nếu có',
-                isFixed BOOLEAN DEFAULT FALSE COMMENT 'Trạng thái người dùng đã fix hay chưa',
+                resolve_status VARCHAR(20) DEFAULT 'pending' COMMENT 'Trạng thái xử lý lỗi (pending/fixed/ignored)',
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         `;
         try {
             await pool.query(sql);
 
-            // Đảm bảo không mất dữ liệu cũ: Tự động thêm các cột mới nếu chưa có
-            try { await pool.query("ALTER TABLE hungnm_image ADD COLUMN status VARCHAR(20) DEFAULT 'success'"); } catch (e) { }
-            try { await pool.query("ALTER TABLE hungnm_image ADD COLUMN error_message TEXT"); } catch (e) { }
-            try { await pool.query("ALTER TABLE hungnm_image ADD COLUMN isFixed BOOLEAN DEFAULT FALSE"); } catch (e) { }
+            try { await pool.query("ALTER TABLE hungnm_image ADD COLUMN status VARCHAR(20) DEFAULT 'success'"); } catch (e) {}
+            try { await pool.query("ALTER TABLE hungnm_image ADD COLUMN error_message TEXT"); } catch (e) {}
+            try { await pool.query("ALTER TABLE hungnm_image ADD COLUMN resolve_status VARCHAR(20) DEFAULT 'pending'"); } catch (e) {}
+            try { await pool.query("ALTER TABLE hungnm_image DROP COLUMN isFixed"); } catch (e) {}
 
             console.log("Table 'hungnm_image' checked/created successfully.");
         } catch (error) {
@@ -88,12 +88,13 @@ class ImageModel {
                 COUNT(*) as total_images,
                 COUNT(DISTINCT article_id) as total_articles,
                 SUM(CASE WHEN status = 'error' THEN 1 ELSE 0 END) as total_errors,
-                SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END) as total_successes
+                SUM(CASE WHEN status = 'success' THEN 1 ELSE 0 END) as total_successes,
+                SUM(CASE WHEN resolve_status = 'fixed' THEN 1 ELSE 0 END) as total_fixed
             FROM hungnm_image 
             WHERE table_name = ?
         `;
         const [rows] = await pool.query(sql, [tableParam]);
-        return rows[0] || { total_images: 0, total_articles: 0, total_errors: 0, total_successes: 0 };
+        return rows[0] || { total_images: 0, total_articles: 0, total_errors: 0, total_successes: 0, total_fixed: 0 };
     }
 
     static async getResultsByFilter(tableParam, filterType, limit, offset, ruleSet, searchKeyword) {
@@ -102,20 +103,25 @@ class ImageModel {
         const params = [tableParam];
 
         if (filterType === 'error_all') {
+            whereClause += " AND (resolve_status = 'pending' OR resolve_status IS NULL)";
             orderBy = "ORDER BY (hi.status = 'error') DESC, a.created_time DESC, hi.id DESC";
         } else if (filterType === 'error_404') {
-            whereClause += " AND hi.status = 'error' AND hi.error_message LIKE '%404%'";
+            whereClause += " AND hi.status = 'error' AND hi.error_message LIKE '%404%' AND (resolve_status = 'pending' OR resolve_status IS NULL)";
         } else if (filterType === 'error_timeout') {
-            whereClause += " AND hi.status = 'error' AND hi.error_message LIKE '%Timeout%'";
+            whereClause += " AND hi.status = 'error' AND hi.error_message LIKE '%Timeout%' AND (resolve_status = 'pending' OR resolve_status IS NULL)";
         } else if (filterType === 'error_invalid_url') {
-            whereClause += " AND hi.status = 'error' AND hi.error_message LIKE '%Invalid URL%'";
+            whereClause += " AND hi.status = 'error' AND hi.error_message LIKE '%Invalid URL%' AND (resolve_status = 'pending' OR resolve_status IS NULL)";
         } else if (filterType === 'error_decode') {
-            whereClause += " AND hi.status = 'error' AND hi.error_message LIKE '%decode%'";
+            whereClause += " AND hi.status = 'error' AND hi.error_message LIKE '%decode%' AND (resolve_status = 'pending' OR resolve_status IS NULL)";
         } else if (filterType === 'success') {
             whereClause += " AND hi.status = 'success'";
         } else if (filterType === 'error_keyword') {
             // Đối với keyword, lấy toàn bộ bản ghi success để filter trên Node.js
-            whereClause += " AND hi.status = 'success'";
+            whereClause += " AND hi.status = 'success' AND (resolve_status = 'pending' OR resolve_status IS NULL)";
+        } else if (filterType === 'fixed') {
+            whereClause += " AND resolve_status = 'fixed'";
+        } else if (filterType === 'ignored') {
+            whereClause += " AND resolve_status = 'ignored'";
         }
 
         if (searchKeyword && searchKeyword.trim() !== '') {
@@ -160,9 +166,9 @@ class ImageModel {
         }
     }
 
-    static async markAsFixed(id) {
-        const sql = `UPDATE hungnm_image SET isFixed = TRUE WHERE id = ?`;
-        await pool.query(sql, [id]);
+    static async updateResolveStatus(id, status) {
+        const sql = `UPDATE hungnm_image SET resolve_status = ? WHERE id = ?`;
+        await pool.query(sql, [status, id]);
     }
 }
 

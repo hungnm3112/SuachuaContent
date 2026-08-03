@@ -20,7 +20,7 @@ router.get('/list', ListController.getIndex);
 router.get('/list/export', ListController.getExportList);
 router.post('/api/image-error/toggle', express.json(), ListController.toggleImageError);
 router.post('/api/image-error/auto-scan', express.json(), ListController.autoScanImage);
-router.post('/api/image-error/fix', express.json(), ListController.markImageFixed);
+router.post('/api/image-error/resolve', express.json(), ListController.resolveImageError);
 router.get('/api/image-error/batch-next', ListController.getNextBatchForScan);
 
 router.get('/scan-results', ScanResultController.getIndex);

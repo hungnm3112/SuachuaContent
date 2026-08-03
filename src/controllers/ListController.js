@@ -233,15 +233,19 @@ class ListController {
         }
     }
 
-    static async markImageFixed(req, res) {
+    static async resolveImageError(req, res) {
         try {
-            const { id } = req.body;
-            if (!id) return res.status(400).json({ success: false, message: 'Missing image ID' });
+            const { id, status } = req.body;
+            if (!id || !status) return res.status(400).json({ success: false, message: 'Missing image ID or status' });
             
-            await ImageModel.markAsFixed(id);
+            if (!['ignored', 'fixed'].includes(status)) {
+                return res.status(400).json({ success: false, message: 'Invalid status' });
+            }
+            
+            await ImageModel.updateResolveStatus(id, status);
             res.json({ success: true });
         } catch (error) {
-            console.error('Error marking image as fixed:', error);
+            console.error('Error resolving image error:', error);
             res.status(500).json({ success: false, message: error.message });
         }
     }

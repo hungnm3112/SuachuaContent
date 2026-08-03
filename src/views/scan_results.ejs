@@ -395,15 +395,21 @@
                     <%= stats.total_errors %>
                 </div>
             </div>
+            <div class="stat-card" style="border-left: 5px solid #27ae60;">
+                <div class="stat-title">Đã sửa (Khắc phục)</div>
+                <div class="stat-value" style="color: #27ae60;">
+                    <%= stats.total_fixed %>
+                </div>
+            </div>
         </div>
 
         <div class="filters">
             <form action="/scan-results" method="GET" style="display: flex; gap: 15px; width: 100%;">
-                <select name="table">
+                <select name="table" onchange="this.form.submit()">
                     <option value="fs_news" <%=table==='fs_news' ? 'selected' : '' %>>fs_news</option>
                     <option value="fs_contents" <%=table==='fs_contents' ? 'selected' : '' %>>fs_contents</option>
                 </select>
-                <select name="filter">
+                <select name="filter" onchange="this.form.submit()">
                     <option value="">Tất cả (Mặc định)</option>
                     <option value="success" <%=filterType==='success' ? 'selected' : '' %>>Ảnh đã quét thành công</option>
                     <option value="error_all" <%=filterType==='error_all' ? 'selected' : '' %>>Tất cả ảnh Lỗi (Đẩy lên đầu)</option>
@@ -412,8 +418,10 @@
                     <option value="error_invalid_url" <%=filterType==='error_invalid_url' ? 'selected' : '' %>>Lỗi Invalid URL (Sai cú pháp link)</option>
                     <option value="error_decode" <%=filterType==='error_decode' ? 'selected' : '' %>>Lỗi Decode (File hỏng)</option>
                     <option value="error_keyword" <%=filterType==='error_keyword' ? 'selected' : '' %>>Lỗi vi phạm Từ khóa cấm</option>
+                    <option value="fixed" <%=filterType==='fixed' ? 'selected' : '' %>>Các ảnh đã sửa (Đã khắc phục)</option>
+                    <option value="ignored" <%=filterType==='ignored' ? 'selected' : '' %>>Các ảnh đã bỏ qua</option>
                 </select>
-                <select name="limit">
+                <select name="limit" onchange="this.form.submit()">
                     <option value="50" <%= limit === 50 ? 'selected' : '' %>>50 kết quả/trang</option>
                     <option value="100" <%= limit === 100 ? 'selected' : '' %>>100 kết quả/trang</option>
                     <option value="200" <%= limit === 200 ? 'selected' : '' %>>200 kết quả/trang</option>
@@ -481,7 +489,10 @@
                                     </div>
                                 </td>
                                 <td>
-                                    <button class="btn-ai" style="background-color: #95a5a6; margin-bottom: 5px;" id="ignore-btn-<%= row.id %>" onclick="ignoreImageError('<%= row.id %>')">
+                                    <button class="btn-ai" style="background-color: #27ae60; margin-bottom: 5px;" id="fix-btn-<%= row.id %>" onclick="resolveImageError('<%= row.id %>', 'fixed')">
+                                        <i class="fas fa-check-circle"></i> Đã sửa
+                                    </button>
+                                    <button class="btn-ai" style="background-color: #95a5a6; margin-bottom: 5px;" id="ignore-btn-<%= row.id %>" onclick="resolveImageError('<%= row.id %>', 'ignored')">
                                         <i class="fas fa-trash-alt"></i> Bỏ qua
                                     </button>
                                 </td>
@@ -557,17 +568,18 @@
         document.getElementById("closeModal").onclick = function () { modal.style.display = "none"; }
         modal.onclick = function (event) { if (event.target === modal) modal.style.display = "none"; }
 
-        // Ignore logic
-        function ignoreImageError(id) {
-            const btn = document.getElementById('ignore-btn-' + id);
+        // Resolve logic (Fixed or Ignored)
+        function resolveImageError(id, status) {
+            const btnId = status === 'fixed' ? 'fix-btn-' + id : 'ignore-btn-' + id;
+            const btn = document.getElementById(btnId);
             const originalHtml = btn.innerHTML;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang xử lý...';
             btn.disabled = true;
 
-            fetch('/api/image-error/fix', {
+            fetch('/api/image-error/resolve', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ id: id })
+                body: JSON.stringify({ id: id, status: status })
             })
             .then(res => res.json())
             .then(data => {
