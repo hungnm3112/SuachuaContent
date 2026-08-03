@@ -17,12 +17,12 @@ class ImageModel {
         `;
         try {
             await pool.query(sql);
-            
+
             // Đảm bảo không mất dữ liệu cũ: Tự động thêm các cột mới nếu chưa có
-            try { await pool.query("ALTER TABLE hungnm_image ADD COLUMN status VARCHAR(20) DEFAULT 'success'"); } catch (e) {}
-            try { await pool.query("ALTER TABLE hungnm_image ADD COLUMN error_message TEXT"); } catch (e) {}
-            try { await pool.query("ALTER TABLE hungnm_image ADD COLUMN isFixed BOOLEAN DEFAULT FALSE"); } catch (e) {}
-            
+            try { await pool.query("ALTER TABLE hungnm_image ADD COLUMN status VARCHAR(20) DEFAULT 'success'"); } catch (e) { }
+            try { await pool.query("ALTER TABLE hungnm_image ADD COLUMN error_message TEXT"); } catch (e) { }
+            try { await pool.query("ALTER TABLE hungnm_image ADD COLUMN isFixed BOOLEAN DEFAULT FALSE"); } catch (e) { }
+
             console.log("Table 'hungnm_image' checked/created successfully.");
         } catch (error) {
             console.error("Error creating 'hungnm_image' table:", error);
@@ -35,7 +35,7 @@ class ImageModel {
 
         const checkSql = `SELECT id FROM hungnm_image WHERE article_id = ? AND table_name = ? AND image_url = ? LIMIT 1`;
         const [rows] = await pool.query(checkSql, [article_id, table_name, image_url]);
-        
+
         if (rows.length === 0) {
             const insertSql = `
                 INSERT INTO hungnm_image 
@@ -51,10 +51,10 @@ class ImageModel {
 
     static async saveError(data, errorMessage) {
         const { article_id, table_name, image_url } = data;
-        
+
         const checkSql = `SELECT id FROM hungnm_image WHERE article_id = ? AND table_name = ? AND image_url = ? LIMIT 1`;
         const [rows] = await pool.query(checkSql, [article_id, table_name, image_url]);
-        
+
         if (rows.length === 0) {
             const insertSql = `
                 INSERT INTO hungnm_image 
@@ -70,14 +70,14 @@ class ImageModel {
 
     static async getAllImageTexts(table_name, articleIds) {
         if (!articleIds || articleIds.length === 0) return [];
-        
+
         const placeholders = articleIds.map(() => '?').join(',');
         const sql = `
             SELECT article_id, image_url, text_in_image 
             FROM hungnm_image 
             WHERE table_name = ? AND article_id IN (${placeholders})
         `;
-        
+
         const [rows] = await pool.query(sql, [table_name, ...articleIds]);
         return rows;
     }
@@ -132,9 +132,9 @@ class ImageModel {
             ${orderBy}
             ${filterType === 'error_keyword' ? '' : 'LIMIT ? OFFSET ?'}
         `;
-        
+
         const countSql = `SELECT COUNT(*) as total FROM hungnm_image hi WHERE ${whereClause}`;
-        
+
         if (filterType !== 'error_keyword') {
             const countParams = [...params];
             params.push(limit, offset);
@@ -149,10 +149,10 @@ class ImageModel {
             const [allRows] = await pool.query(sql, params);
             const { textMatchesKeywords } = require('../utils/textHelper');
             const errorRows = allRows.filter(row => textMatchesKeywords(row.text_in_image, ruleSet));
-            
+
             // Phân trang trên mảng kết quả
             const paginatedRows = errorRows.slice(offset, offset + limit);
-            
+
             return {
                 rows: paginatedRows,
                 totalCount: errorRows.length

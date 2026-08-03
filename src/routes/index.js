@@ -6,6 +6,7 @@ const LiveCheckController = require('../controllers/LiveCheckController');
 const AiController = require('../controllers/AiController');
 const ListController = require('../controllers/ListController');
 const ScanResultController = require('../controllers/ScanResultController');
+const KeywordController = require('../controllers/KeywordController');
 
 const router = express.Router();
 
@@ -23,6 +24,10 @@ router.post('/api/image-error/fix', express.json(), ListController.markImageFixe
 router.get('/api/image-error/batch-next', ListController.getNextBatchForScan);
 
 router.get('/scan-results', ScanResultController.getIndex);
+
+// Whitelist APIs
+router.get('/api/whitelist', KeywordController.getWhitelist);
+router.post('/api/whitelist', express.json(), KeywordController.saveWhitelist);
 
 router.get('/live-check', LiveCheckController.getIndex);
 router.get('/api/live-check-stream', LiveCheckController.streamCheck);

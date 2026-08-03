@@ -1,49 +1,59 @@
 # MÔ TẢ LOGIC - SUACHUA CONTENT CHECKER
 
-Dự án này là một công cụ (Content Checker) được viết bằng Node.js (Express), có nhiệm vụ rà soát, kiểm tra nội dung các bài đăng (tin tức) từ cơ sở dữ liệu MySQL nhằm phát hiện các "từ khóa cấm" hoặc "từ khóa nhạy cảm" trong quảng cáo (ví dụ: nhất, số 1, vô địch...).
+Dự án này là một công cụ (Content Checker) được viết bằng Node.js (Express), có nhiệm vụ rà soát, kiểm tra nội dung các bài đăng (tin tức) từ cơ sở dữ liệu để phát hiện các "từ khóa cấm" hoặc "từ khóa nhạy cảm" (ví dụ: nhất, số 1, vô địch, hoặc các địa điểm). Công cụ còn tích hợp AI (Gemini) và OCR để tự động sửa lỗi text và nhận diện chữ trên hình ảnh.
 
 ## 1. Cấu trúc thư mục và các file quan trọng
 
-- **`package.json` (Root)**: Chứa các script hỗ trợ chạy dự án (ví dụ: `npm run dev` để khởi chạy server).
-- **`server/package.json`**: Quản lý các thư viện backend (như `express`, `mysql2`, `ejs`, `exceljs`, `he`).
-- **`keywords.json`**: Cơ sở dữ liệu từ khóa. Các từ khóa được chia làm 3 nhóm chính:
-  - `group1`: Cấm tuyệt đối (Có trong luật) (VD: Nhất, Số 1, Top 1).
-  - `group2a`: Đã có case/phân tích vi phạm.
-  - `group2b`: Rủi ro theo nguyên tắc.
-- **`server/index.js`**: File logic chính (Entry point), chứa logic kết nối cơ sở dữ liệu, xử lý lọc từ khóa, và phục vụ API/Giao diện.
-- **`server/views/index.ejs`**: Template giao diện người dùng hiển thị trang chủ.
-- **`server/test_filter.js`**: File test nhỏ dùng để thử nghiệm biểu thức chính quy (Regex) với các từ khóa để đảm bảo độ chính xác.
+- **`src/app.js` & `src/server.js`**: Điểm khởi chạy của ứng dụng, khởi tạo Express và kết nối cơ sở dữ liệu.
+- **`src/routes/index.js`**: Khai báo tất cả các API và định tuyến (routes) cho các luồng như Scan, Export, AI, Live Check, Image List.
+- **`src/controllers/`**: Chứa logic điều hướng cho từng tính năng:
+  - `ScanController.js`: Quét và hiển thị bài viết vi phạm (trang chủ).
+  - `ExportController.js`: Xuất danh sách vi phạm ra Excel.
+  - `ListController.js`: Quản lý danh sách hình ảnh và lỗi trên hình ảnh (OCR).
+  - `LiveCheckController.js`: Quét trực tiếp nội dung đang nhập.
+  - `AiController.js`: Xử lý luồng tự động sửa nội dung bằng AI.
+- **`src/models/`**:
+  - `RuleSetModel.js`: Chịu trách nhiệm nạp bộ từ khóa từ file Excel (`Lọc từ khóa _Nhất, Hàng Đầu_.xlsx`) và file JSON (`keywords-address.json`), sau đó biên dịch chúng thành các biểu thức chính quy (Regex).
+  - `ArticleModel.js`, `ImageModel.js`, `ImageErrorModel.js`: Tương tác với Database.
+- **`src/utils/textHelper.js`**: Chứa các hàm tiện ích cốt lõi để xử lý văn bản, Regex, trích xuất đoạn văn (snippet) và thay thế an toàn trên mã HTML.
+- **`src/services/`**: Các dịch vụ tích hợp bên ngoài như `GeminiService` (AI tạo text), `GoogleOcrService` (quét chữ trên ảnh), và `AiJobService` (chạy tiến trình AI tự động dưới nền).
+- **`keywords/`**: Thư mục chứa cơ sở dữ liệu từ khóa gốc.
 
 ## 2. Logic Nhận Diện Từ Khóa (Core Logic)
 
-Hệ thống sử dụng các biểu thức chính quy (Regex) trong Javascript để tìm kiếm từ khóa với độ chính xác cao (tránh nhận diện nhầm từ).
-- **Trường hợp từ khóa thường**: Sử dụng Lookbehind và Lookahead `(?<=^|[\s.,!?;:"'\(\[\{>\-])(keyword)(?=[\s.,!?;:"'\)\]\}<\-]|$)` để chắc chắn từ khóa đứng độc lập, không bị lẫn vào trong một từ khác (boundary check).
-- **Trường hợp từ "Nhất"**: Xử lý riêng tương tự để bóc tách từ "nhất" đứng riêng lẻ.
-- **Trường hợp đặc biệt `X_NHAT`**: Đây là một cờ (flag) đặc biệt tự động được thêm vào nhóm 1. Hệ thống dùng Regex `([a-zA-Zàáã...]+\s+nhất)` để quét tất cả các từ đi liền với chữ "nhất" (Ví dụ: nhanh nhất, rẻ nhất, uy tín nhất) bằng cách ghép các ký tự alphabet tiếng Việt.
-- **Sắp xếp ưu tiên**: Các từ khóa dài hơn sẽ được ưu tiên nhận diện trước để tránh việc highlight bị lồng nhau (Ví dụ: ưu tiên "tốt nhất" thay vì "nhất").
+Hệ thống sử dụng biểu thức chính quy (Regex) kết hợp với các bộ quy tắc để tìm kiếm chính xác:
+- **Xây dựng Regex linh hoạt (Entity Tolerant)**: Hệ thống sinh Regex bằng `createEntityTolerantPatternString`, có khả năng nhận diện từ khóa kể cả khi xen giữa chúng là các HTML entity (như `&nbsp;`, `&#160;`).
+- **Kiểm tra ranh giới từ (Boundary check)**: Sử dụng Lookbehind và Lookahead `(?<=^|[\s.,!?;:"'\(\[\{>\-])(?:keyword)(?=[\s.,!?;:"'\)\]\}<\-]|$)` để chắc chắn từ khóa đứng độc lập, không bị lẫn vào một từ khác.
+- **Bộ quy tắc (Rule Sets)**:
+  - **Rule Set 1 (Excel)**: Tải từ file Excel các cặp (Từ khóa -> Từ thay thế). Nếu từ thay thế là "BỎ QUA", hệ thống sẽ đưa vào danh sách bỏ qua (Ignore Rules).
+  - **Rule Set 2 (JSON)**: Tải danh sách địa điểm/khu vực.
+- **Sắp xếp ưu tiên**: Các từ khóa dài hơn sẽ được ưu tiên nhận diện và thay thế trước (sắp xếp giảm dần theo độ dài).
 
-## 3. Luồng hoạt động chính (Workflows)
+## 3. Các luồng hoạt động chính (Workflows)
 
-### 3.1. Giao diện trang chủ (Route `/`)
-- Nhận Query params từ người dùng: `page` (trang hiện tại), `keyword` (lọc theo 1 từ khóa cụ thể), `group` (lọc theo một nhóm từ).
-- **Chiến lược Chunking (Tối ưu hóa)**: 
-  - Do việc chạy Regex trên lượng lớn text cực kỳ nặng và MySQL không hỗ trợ Regex tiếng Việt phức tạp, hệ thống dùng chiến lược lọc 2 lớp.
-  - *Lớp 1 (SQL)*: Dùng mệnh đề `LIKE '%keyword%'` trên 3 cột `title`, `summary`, `content` để lấy nhanh các bài "có khả năng" vi phạm. Lấy từng chunk (100 bài/lần).
-  - *Lớp 2 (Node.js)*: Chạy qua các hàm Regex chính xác (`textMatchesKeywords`) để kiểm tra lại chunk đó. Nếu đủ 10 bài (limit/trang) thì dừng lại, nếu chưa đủ thì kéo tiếp chunk 100 bài tiếp theo từ DB.
+### 3.1. Quét lỗi bài viết (Route `/` - `ScanController`)
+- **Chiến lược Chunking**: Lấy dữ liệu từ DB theo từng chunk nhỏ (ví dụ 200 bài/lần) để tránh ngốn RAM.
+- **Lọc (Filtering)**: Chạy qua hàm `textMatchesKeywords` để check trên `title`, `summary`, và `content`. Bỏ qua các bài viết rơi vào ngoại lệ (ví dụ: title chứa "thông báo", "khai trương").
 - **Hiển thị (Rendering)**:
-  - Sinh ra các *Snippets* (trích xuất khoảng 40 ký tự trước và sau đoạn text chứa từ khóa) bằng hàm `extractMatchSnippets` để show nhanh lỗi cho user thấy.
-  - Bôi vàng (`<span class="highlight">`) vị trí từ khóa nhờ hàm `highlightText`.
-  - Cung cấp tính năng Text Fragment (`#:~:text=...`) vào URL để khi click vào lỗi, trình duyệt tự động scroll và highlight đoạn lỗi trong bài viết gốc.
+  - Bôi vàng vị trí lỗi bằng `highlightText`.
+  - Sinh ra các đoạn trích dẫn (Snippets) xung quanh từ lỗi bằng `extractMatchSnippets`.
+  - Tạo Text Fragment url (`#:~:text=...`) để tự động cuộn đến vị trí lỗi trên trang đích.
 
-### 3.2. Xuất dữ liệu Excel (Route `/export`)
-- Áp dụng các bộ lọc (`keyword`, `group`) giống hệt trang chủ.
-- Lặp lấy toàn bộ dữ liệu vi phạm (vẫn dùng kỹ thuật Chunking 200 rows/lần để tránh ngốn RAM).
-- Sử dụng thư viện `exceljs` để sinh file Excel báo cáo:
-  - Cột chứa thông tin bài viết (ID, Danh mục, Tiêu đề, Ngày tạo).
-  - Cột chứa URL trỏ tới bài viết gốc và URL trỏ tới trang Admin (`admin_suachualaptop3fwA`) để sửa.
-  - Dưới mỗi bài viết, sinh ra các "dòng con" mô tả chính xác những câu chữ bị lỗi (snippet) có trong `summary` và `content`, chữ vi phạm sẽ được tô màu đỏ (Rich Text).
+### 3.2. Xuất báo cáo Excel (Route `/export` - `ExportController`)
+- Vẫn dùng Chunking để quét toàn bộ dữ liệu.
+- Sử dụng thư viện `exceljs` để tạo file Excel báo cáo chi tiết: ID, Tiêu đề, link bài, link Admin, và các đoạn mã lỗi (được highlight đỏ nhờ Rich Text của Excel).
 
-## 4. Các Hàm Tiện Ích Trọng Tâm
-- `textMatchesKeywords(text, keywords)`: Trả về boolean, dùng để check xem chuỗi có vi phạm hay không.
-- `highlightText(text, keywords)`: Dùng để làm nổi bật từ khóa trong chuỗi (trả về HTML).
-- `extractMatchSnippets(htmlText, keywords)`: Hàm phân tích, loại bỏ thẻ HTML gốc bằng `he.decode`, tìm vị trí từ khóa vi phạm và cắt lấy text xung quanh để hiển thị preview.
+### 3.3. Tự động sửa lỗi bằng AI (Route `/ai-*` - `AiController` & `AiJobService`)
+- Ứng dụng tích hợp Gemini AI để sinh ra các đoạn nội dung an toàn nhằm thay thế cho nội dung vi phạm.
+- Có khả năng chạy hàng loạt dưới nền thông qua `AiJobService`, áp dụng trực tiếp kết quả thay thế an toàn vào Database (`replaceAllInHTML` giữ nguyên cấu trúc HTML).
+
+### 3.4. Nhận diện chữ trên ảnh (Route `/list` - `ListController` & `GoogleOcrService`)
+- Tải danh sách hình ảnh đính kèm bài viết.
+- Dùng Google Cloud Vision (OCR) để đọc chữ trên ảnh và đối chiếu với bộ từ khóa. Đánh dấu lỗi (ImageError) nếu chữ trên ảnh vi phạm.
+
+## 4. Các Hàm Tiện Ích Trọng Tâm (trong `textHelper.js`)
+- `textMatchesKeywords(htmlText, ruleSet)`: Kiểm tra chuỗi có chứa bất kỳ từ khóa nào hay không.
+- `highlightText(text, ruleSet)`: Bao bọc từ khóa vi phạm bằng thẻ `<span class="highlight">`.
+- `extractMatchSnippets(htmlText, ruleSet)`: Loại bỏ thẻ HTML thừa, cắt lấy 150 ký tự xung quanh từ khóa để preview cho User.
+- `extractRawHtmlSnippets(htmlText, ruleSet)`: Tìm từ khóa và lấy ra trọn vẹn khối HTML chứa nó (thường đến thẻ `<p>` hoặc `<div>` gần nhất) để cung cấp ngữ cảnh đầy đủ cho AI.
+- `buildMap(html)` & `replaceAllInHTML()`: Giải mã các thẻ HTML thành text thuần để Regex tìm kiếm chính xác, sau đó dựa vào map vị trí để thay thế từ khóa trực tiếp trên chuỗi HTML gốc mà không làm mất cấu trúc DOM.

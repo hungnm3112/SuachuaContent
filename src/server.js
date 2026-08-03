@@ -3,7 +3,7 @@ const ImageErrorModel = require('./models/ImageErrorModel');
 const ImageModel = require('./models/ImageModel');
 const GoogleOcrService = require('./services/GoogleOcrService');
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 2000;
 
 // Initialize DB tables and external services
 Promise.all([

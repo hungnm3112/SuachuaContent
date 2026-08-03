@@ -24,12 +24,16 @@ const createEntityTolerantPatternString = (string) => {
 function getIgnoredRanges(text, ruleSet) {
     const ranges = [];
     if (!text || !ruleSet || !ruleSet.ignoreRules) return ranges;
+    
+    const lowerText = text.toLowerCase();
+    
     for (const rule of ruleSet.ignoreRules) {
         const findRanges = (searchStr) => {
-            let idx = text.indexOf(searchStr);
+            const lowerSearchStr = searchStr.toLowerCase();
+            let idx = lowerText.indexOf(lowerSearchStr);
             while(idx !== -1) {
-                ranges.push({ start: idx, end: idx + searchStr.length });
-                idx = text.indexOf(searchStr, idx + searchStr.length);
+                ranges.push({ start: idx, end: idx + lowerSearchStr.length });
+                idx = lowerText.indexOf(lowerSearchStr, idx + lowerSearchStr.length);
             }
         };
         findRanges(rule);
@@ -55,22 +59,52 @@ function isArticleIgnored(title, ruleSet) {
 function textMatchesKeywords(htmlText, ruleSet) {
     if (!htmlText || !ruleSet) return false;
     const plainText = he.decode(htmlText.replace(/<[^>]*>?/gm, ' ')).replace(/\s+/g, ' ');
+    
+    const ignoredRanges = getIgnoredRanges(plainText, ruleSet);
+    
     ruleSet.plainMegaRegex.lastIndex = 0;
-    return ruleSet.plainMegaRegex.test(plainText);
+    let match;
+    while ((match = ruleSet.plainMegaRegex.exec(plainText)) !== null) {
+        if (!isRangeIgnored(match.index, match.index + match[0].length, ignoredRanges)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 function highlightText(text, ruleSet) {
     if (!text || !ruleSet) return '';
     let res = text;
     
+    const ignoredRanges = getIgnoredRanges(res, ruleSet);
+    const matches = [];
+    
     for (const rule of ruleSet.compiledRules) {
         rule.regex.lastIndex = 0;
-        res = res.replace(rule.regex, (match) => {
-            return `<span class="highlight">${match}</span>`;
-        });
+        let m;
+        while ((m = rule.regex.exec(res)) !== null) {
+            const mStart = m.index;
+            const mEnd = m.index + m[0].length;
+            
+            if (!isRangeIgnored(mStart, mEnd, ignoredRanges)) {
+                let overlap = false;
+                for (const existing of matches) {
+                    if (Math.max(mStart, existing.start) < Math.min(mEnd, existing.end)) {
+                        overlap = true;
+                        break;
+                    }
+                }
+                if (!overlap) {
+                    matches.push({ start: mStart, end: mEnd, text: m[0] });
+                }
+            }
+        }
     }
     
-    res = res.replace(/<span class="highlight">(.*?)<span class="highlight">(.*?)<\/span>(.*?)<\/span>/g, '<span class="highlight">$1$2$3</span>');
+    matches.sort((a, b) => b.start - a.start);
+    for (const m of matches) {
+        res = res.substring(0, m.start) + `<span class="highlight">${m.text}</span>` + res.substring(m.end);
+    }
     
     return res;
 }
@@ -88,12 +122,16 @@ function extractMatchSnippets(htmlText, ruleSet) {
     let matchedRanges = []; 
     
     ruleSet.plainMegaRegex.lastIndex = 0;
+    const ignoredRanges = getIgnoredRanges(plainText, ruleSet);
+    
     let match;
     let attempts = 0;
     while ((match = ruleSet.plainMegaRegex.exec(plainText)) !== null && attempts++ < 100) {
         const matchText = match[0];
         const mStart = match.index;
         const mEnd = match.index + matchText.length;
+        
+        if (isRangeIgnored(mStart, mEnd, ignoredRanges)) continue;
         
         let isOverlap = false;
         for (let r of matchedRanges) {
@@ -137,12 +175,15 @@ function extractRawHtmlSnippets(htmlText, ruleSet) {
     
     ruleSet.plainMegaRegex.lastIndex = 0;
     const { plainText, map } = buildMap(htmlText);
+    const ignoredRanges = getIgnoredRanges(plainText, ruleSet);
     
     let match;
     let attempts = 0;
     while ((match = ruleSet.plainMegaRegex.exec(plainText)) !== null && attempts++ < 100) {
         const mStart = match.index;
         const mEnd = match.index + match[0].length;
+        
+        if (isRangeIgnored(mStart, mEnd, ignoredRanges)) continue;
         
         let isOverlap = false;
         for (let r of matchedRanges) {

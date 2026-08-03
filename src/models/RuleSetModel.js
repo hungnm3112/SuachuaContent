@@ -1,8 +1,8 @@
 const fs = require('fs');
 const path = require('path');
-const xlsx = require('xlsx');
 const he = require('he');
 const { createEntityTolerantPatternString, escapeRegExp } = require('../utils/textHelper');
+const keywordsData = require('../config/keywords');
 
 function compileRuleSet(replaceRules, ignoreRules) {
     const compiledRules = replaceRules.map(rule => ({
@@ -24,33 +24,29 @@ function compileRuleSet(replaceRules, ignoreRules) {
     return { replaceRules, ignoreRules, compiledRules, plainMegaRegex };
 }
 
-function buildRuleSetFromExcel() {
-    console.log("Loading Excel replace rules...");
-    const excelWorkbook = xlsx.readFile(path.join(__dirname, '../../keywords/Lọc từ khóa _Nhất, Hàng Đầu_.xlsx'));
-    const excelSheet = excelWorkbook.Sheets['Thống kê từ khóa'];
-    const excelData = xlsx.utils.sheet_to_json(excelSheet, { header: 1 });
+function buildRuleSetFromContentJson() {
+    console.log("Loading JSON content rules...");
     const replaceRules = [];
-    const ignoreRules = [];
-    for (let i = 1; i < excelData.length; i++) {
-        const row = excelData[i];
-        if (!row || row.length < 5) continue;
-        const tuKhoa = row[1];
-        const thayThe = row[4] ? String(row[4]) : '';
-        if (tuKhoa && thayThe) {
-            const tuKhoaStr = String(tuKhoa).trim();
-            if (thayThe.trim().toUpperCase() !== 'BỎ QUA') {
-                replaceRules.push({
-                    tuKhoa: tuKhoaStr,
-                    thayThe: thayThe.trim(),
-                    tuKhoaEncoded: he.encode(tuKhoaStr, { decimal: true }),
-                    thayTheEncoded: he.encode(thayThe.trim(), { decimal: true })
-                });
-            } else {
-                ignoreRules.push(tuKhoaStr);
+    const ignoreRules = keywordsData.whitelist || [];
+    
+    const groups = ['group1', 'group2a', 'group2b'];
+    for (const group of groups) {
+        if (keywordsData[group] && Array.isArray(keywordsData[group])) {
+            for (const kw of keywordsData[group]) {
+                const tuKhoaStr = String(kw).trim();
+                if (tuKhoaStr) {
+                    replaceRules.push({
+                        tuKhoa: tuKhoaStr,
+                        thayThe: '',
+                        tuKhoaEncoded: he.encode(tuKhoaStr, { decimal: true }),
+                        thayTheEncoded: ''
+                    });
+                }
             }
         }
     }
-    console.log(`[Excel] Đã nạp ${replaceRules.length} luật thay thế hợp lệ và ${ignoreRules.length} luật BỎ QUA.`);
+    
+    console.log(`[JSON Content] Đã nạp ${replaceRules.length} luật thay thế hợp lệ và ${ignoreRules.length} luật BỎ QUA.`);
     return compileRuleSet(replaceRules, ignoreRules);
 }
 
@@ -58,14 +54,14 @@ function buildRuleSetFromJson() {
     console.log("Loading JSON replace rules...");
     let locations = [];
     try {
-        const keywords2 = JSON.parse(fs.readFileSync(path.join(__dirname, '../../keywords/keywords2.json'), 'utf8'));
+        const keywords2 = JSON.parse(fs.readFileSync(path.join(__dirname, '../../keywords/keywords-address.json'), 'utf8'));
         if (keywords2.locations) {
             locations = keywords2.locations;
         } else if (Array.isArray(keywords2)) {
             locations = keywords2;
         }
     } catch (e) {
-        console.error("Error reading keywords2.json", e);
+        console.error("Error reading keywords-address.json", e);
     }
     const replaceRules = [];
     let entries = [];
@@ -90,9 +86,19 @@ function buildRuleSetFromJson() {
     return compileRuleSet(replaceRules, []);
 }
 
-const ruleSet1 = buildRuleSetFromExcel();
+let ruleSet1 = buildRuleSetFromContentJson();
 const ruleSet2 = buildRuleSetFromJson();
 ruleSet2.isLocationSet = true;
+
+function reloadRules() {
+    const rawData = fs.readFileSync(path.join(__dirname, '../../keywords/keywords-content.json'), 'utf8');
+    const newData = JSON.parse(rawData);
+    
+    for (let key in keywordsData) delete keywordsData[key];
+    Object.assign(keywordsData, newData);
+    
+    ruleSet1 = buildRuleSetFromContentJson();
+}
 
 function getActiveRuleSet(req) {
     const set = req.query.keywordSet || '1';
@@ -101,6 +107,7 @@ function getActiveRuleSet(req) {
 
 module.exports = {
     getActiveRuleSet,
+    reloadRules,
     ruleSet1,
     ruleSet2
 };

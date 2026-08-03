@@ -289,6 +289,77 @@
             font-weight: bold;
             cursor: pointer;
         }
+
+        /* FAB Styles */
+        .fab {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 60px;
+            height: 60px;
+            background-color: #3498db;
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+            cursor: pointer;
+            z-index: 999;
+            transition: transform 0.2s, background-color 0.2s;
+        }
+
+        .fab:hover {
+            transform: scale(1.1);
+            background-color: #2980b9;
+        }
+
+        /* Whitelist Modal Specific */
+        .whitelist-modal-content {
+            background-color: #fefefe;
+            margin: 5% auto;
+            padding: 20px;
+            border: 1px solid #888;
+            width: 80%;
+            max-width: 600px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            position: relative;
+        }
+        
+        .whitelist-modal-content h2 {
+            margin-top: 0;
+            color: #2c3e50;
+        }
+        
+        .whitelist-textarea {
+            width: 100%;
+            height: 300px;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 14px;
+            resize: vertical;
+            box-sizing: border-box;
+            margin-bottom: 15px;
+        }
+        
+        .btn-save-whitelist {
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+        }
+        
+        .btn-save-whitelist:hover {
+            background: #2ecc71;
+        }
     </style>
 </head>
 
@@ -410,18 +481,8 @@
                                     </div>
                                 </td>
                                 <td>
-                                    <% if (row.isFixed) { %>
-                                        <button class="btn-ai" style="background-color: #27ae60; cursor: default; margin-bottom: 5px;" disabled>
-                                            <i class="fas fa-check"></i> Đã fix
-                                        </button>
-                                    <% } else { %>
-                                        <button class="btn-ai" style="background-color: #e67e22; margin-bottom: 5px;" id="fix-btn-<%= row.id %>" onclick="markImageFixed('<%= row.id %>')">
-                                            <i class="fas fa-wrench"></i> Đã fix
-                                        </button>
-                                    <% } %>
-                                    <button class="btn-ai" id="btn-<%= row.id %>"
-                                        onclick="scanSingleImage('<%= row.id %>', '<%= row.article_id %>', '<%= row.table_name %>', '<%= row.image_url %>', '<%= row.title ? encodeURIComponent(row.title) : '' %>', '<%= row.articleUrl %>', '<%= row.editUrl %>')">
-                                        <i class="fas fa-robot"></i> AI Quét ảnh này
+                                    <button class="btn-ai" style="background-color: #95a5a6; margin-bottom: 5px;" id="ignore-btn-<%= row.id %>" onclick="ignoreImageError('<%= row.id %>')">
+                                        <i class="fas fa-trash-alt"></i> Bỏ qua
                                     </button>
                                 </td>
                             </tr>
@@ -461,6 +522,24 @@
             <% } %>
     </div>
 
+    <!-- Floating Action Button for Whitelist -->
+    <div class="fab" id="fabWhitelist" title="Quản lý Whitelist">
+        <i class="fas fa-list-ul"></i>
+    </div>
+
+    <!-- Whitelist Modal -->
+    <div id="whitelistModal" class="modal">
+        <div class="whitelist-modal-content">
+            <span class="close-modal" id="closeWhitelistModal" style="color: #aaa; right: 15px; top: 10px;">&times;</span>
+            <h2>Quản lý Từ khóa Bỏ qua (Whitelist)</h2>
+            <p>Mỗi từ khóa trên một dòng. Các từ này sẽ không bị coi là lỗi vi phạm. <br/><small>Lưu ý: Bạn cần tải lại trang hoặc filter lại để thấy kết quả mới.</small></p>
+            <textarea id="whitelistTextarea" class="whitelist-textarea" placeholder="Đang tải dữ liệu..."></textarea>
+            <div style="text-align: right;">
+                <button id="btnSaveWhitelist" class="btn-save-whitelist"><i class="fas fa-save"></i> Lưu Thay Đổi</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Image Modal -->
     <div id="imageModal" class="modal">
         <span class="close-modal" id="closeModal">&times;</span>
@@ -478,9 +557,10 @@
         document.getElementById("closeModal").onclick = function () { modal.style.display = "none"; }
         modal.onclick = function (event) { if (event.target === modal) modal.style.display = "none"; }
 
-        // Fix logic
-        function markImageFixed(id) {
-            const btn = document.getElementById('fix-btn-' + id);
+        // Ignore logic
+        function ignoreImageError(id) {
+            const btn = document.getElementById('ignore-btn-' + id);
+            const originalHtml = btn.innerHTML;
             btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang xử lý...';
             btn.disabled = true;
 
@@ -492,17 +572,19 @@
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
-                    btn.innerHTML = '<i class="fas fa-check"></i> Đã fix';
-                    btn.style.backgroundColor = '#27ae60';
+                    const row = document.getElementById('row-' + id);
+                    if (row) {
+                        row.remove();
+                    }
                 } else {
                     alert('Lỗi: ' + data.message);
-                    btn.innerHTML = '<i class="fas fa-wrench"></i> Đã fix';
+                    btn.innerHTML = originalHtml;
                     btn.disabled = false;
                 }
             })
             .catch(err => {
                 alert('Lỗi kết nối: ' + err.message);
-                btn.innerHTML = '<i class="fas fa-wrench"></i> Đã fix';
+                btn.innerHTML = originalHtml;
                 btn.disabled = false;
             });
         }
@@ -554,6 +636,71 @@
                     btn.innerHTML = '<i class="fas fa-robot"></i> AI Quét ảnh này';
                     btn.disabled = false;
                 });
+        }
+
+        // Whitelist Logic
+        const whitelistModal = document.getElementById("whitelistModal");
+        const fabWhitelist = document.getElementById("fabWhitelist");
+        const closeWhitelistModal = document.getElementById("closeWhitelistModal");
+        const whitelistTextarea = document.getElementById("whitelistTextarea");
+        const btnSaveWhitelist = document.getElementById("btnSaveWhitelist");
+
+        fabWhitelist.onclick = function() {
+            whitelistModal.style.display = "block";
+            whitelistTextarea.value = "Đang tải dữ liệu...";
+            whitelistTextarea.disabled = true;
+            btnSaveWhitelist.disabled = true;
+            
+            fetch('/api/whitelist')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        whitelistTextarea.value = data.whitelist.join('\n');
+                        whitelistTextarea.disabled = false;
+                        btnSaveWhitelist.disabled = false;
+                    } else {
+                        whitelistTextarea.value = "Lỗi khi tải dữ liệu: " + data.message;
+                    }
+                })
+                .catch(err => {
+                    whitelistTextarea.value = "Lỗi kết nối: " + err.message;
+                });
+        }
+
+        closeWhitelistModal.onclick = function() {
+            whitelistModal.style.display = "none";
+        }
+
+        whitelistModal.onclick = function(event) { 
+            if (event.target === whitelistModal) whitelistModal.style.display = "none"; 
+        }
+
+        btnSaveWhitelist.onclick = function() {
+            const lines = whitelistTextarea.value.split('\n');
+            btnSaveWhitelist.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang lưu...';
+            btnSaveWhitelist.disabled = true;
+            
+            fetch('/api/whitelist', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ whitelist: lines })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Lưu thành công! Vui lòng ấn nút lọc lại trang để kết quả áp dụng.');
+                    whitelistModal.style.display = "none";
+                } else {
+                    alert('Lỗi: ' + data.message);
+                }
+            })
+            .catch(err => {
+                alert('Lỗi kết nối: ' + err.message);
+            })
+            .finally(() => {
+                btnSaveWhitelist.innerHTML = '<i class="fas fa-save"></i> Lưu Thay Đổi';
+                btnSaveWhitelist.disabled = false;
+            });
         }
     </script>
 </body>
