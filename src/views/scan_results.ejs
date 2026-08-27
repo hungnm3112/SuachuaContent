@@ -191,6 +191,7 @@
             overflow-y: auto;
             color: #555;
             word-wrap: break-word;
+            max-width: 500px;
         }
 
         .result-box.error-msg {
@@ -316,37 +317,78 @@
         }
 
         /* Whitelist Modal Specific */
-        .whitelist-modal-content {
+        .keyword-modal-content {
             background-color: #fefefe;
-            margin: 5% auto;
+            margin: 2% auto;
             padding: 20px;
             border: 1px solid #888;
-            width: 80%;
-            max-width: 600px;
+            width: 95%;
+            max-width: 1200px;
             border-radius: 8px;
-            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
             position: relative;
+            display: flex;
+            flex-direction: column;
+            max-height: 90vh;
         }
-        
-        .whitelist-modal-content h2 {
-            margin-top: 0;
-            color: #2c3e50;
-        }
-        
-        .whitelist-textarea {
-            width: 100%;
-            height: 300px;
-            padding: 10px;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-            font-family: monospace;
-            font-size: 14px;
-            resize: vertical;
-            box-sizing: border-box;
+
+        .keyword-columns {
+            display: flex;
+            gap: 20px;
+            flex: 1;
+            overflow: hidden;
             margin-bottom: 15px;
         }
-        
-        .btn-save-whitelist {
+
+        .keyword-col {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #f9f9f9;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 15px;
+            overflow-y: auto;
+        }
+
+        .keyword-col h3 {
+            margin-top: 0;
+            border-bottom: 2px solid #3498db;
+            padding-bottom: 10px;
+            color: #2c3e50;
+        }
+
+        .keyword-group-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 10px;
+            margin-bottom: 5px;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 5px;
+        }
+
+        .keyword-group-title {
+            font-weight: bold;
+            color: #555;
+            margin: 0;
+        }
+
+        .btn-add-keyword {
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .btn-add-keyword:hover {
+            background: #2ecc71;
+        }
+
+        .btn-save-keywords {
             background: #27ae60;
             color: white;
             border: none;
@@ -356,9 +398,81 @@
             font-size: 16px;
             font-weight: bold;
         }
-        
-        .btn-save-whitelist:hover {
+
+        .btn-save-keywords:hover {
             background: #2ecc71;
+        }
+
+        .keyword-list {
+            background: white;
+            border: 1px solid #eee;
+            border-radius: 4px;
+            padding: 5px;
+            max-height: 250px;
+            overflow-y: auto;
+        }
+
+        .keyword-item {
+            padding: 8px 5px;
+            border-bottom: 1px dashed #eee;
+        }
+
+        .keyword-item:last-child {
+            border-bottom: none;
+        }
+        
+        .keyword-item-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .keyword-badge {
+            background: #e74c3c;
+            color: white;
+            border-radius: 10px;
+            padding: 2px 6px;
+            font-size: 10px;
+            margin-left: 5px;
+            font-weight: bold;
+        }
+        
+        .keyword-badge.whitelist {
+            background: #27ae60;
+        }
+
+        .btn-icon {
+            background: transparent;
+            color: #7f8c8d;
+            border: none;
+            cursor: pointer;
+            padding: 2px 5px;
+            font-size: 14px;
+        }
+        .btn-icon:hover { color: #34495e; }
+        .btn-icon.delete:hover { color: #e74c3c; }
+
+        .btn-stats {
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            padding: 2px 8px;
+            font-size: 11px;
+            cursor: pointer;
+        }
+
+        .btn-stats:hover {
+            background: #2980b9;
+        }
+
+        .inline-stats-container {
+            margin-top: 8px;
+            padding: 10px;
+            background: #fafafa;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 13px;
         }
     </style>
 </head>
@@ -409,25 +523,51 @@
                     <option value="fs_news" <%=table==='fs_news' ? 'selected' : '' %>>fs_news</option>
                     <option value="fs_contents" <%=table==='fs_contents' ? 'selected' : '' %>>fs_contents</option>
                 </select>
+                <select name="category" onchange="this.form.submit()">
+                    <option value="">-- Tất cả danh mục --</option>
+                    <% 
+                    const renderCat = (list, prefix = '') => {
+                        let html = '';
+                        for(let c of list) {
+                            const isSelected = selectedCategory === c.category_alias ? 'selected' : '';
+                            html += `<option value="${c.category_alias}" ${isSelected}>${prefix}${c.category_name} (${c.total_count})</option>`;
+                            if (c.children && c.children.length > 0) {
+                                html += renderCat(c.children, prefix + '-- ');
+                            }
+                        }
+                        return html;
+                    };
+                    %>
+                    <%- renderCat(categories) %>
+                </select>
                 <select name="filter" onchange="this.form.submit()">
                     <option value="">Tất cả (Mặc định)</option>
-                    <option value="success" <%=filterType==='success' ? 'selected' : '' %>>Ảnh đã quét thành công</option>
-                    <option value="error_all" <%=filterType==='error_all' ? 'selected' : '' %>>Tất cả ảnh Lỗi (Đẩy lên đầu)</option>
-                    <option value="error_404" <%=filterType==='error_404' ? 'selected' : '' %>>Lỗi 404 (Ảnh không tồn tại)</option>
-                    <option value="error_timeout" <%=filterType==='error_timeout' ? 'selected' : '' %>>Lỗi Timeout (Kết nối quá hạn)</option>
-                    <option value="error_invalid_url" <%=filterType==='error_invalid_url' ? 'selected' : '' %>>Lỗi Invalid URL (Sai cú pháp link)</option>
-                    <option value="error_decode" <%=filterType==='error_decode' ? 'selected' : '' %>>Lỗi Decode (File hỏng)</option>
-                    <option value="error_keyword" <%=filterType==='error_keyword' ? 'selected' : '' %>>Lỗi vi phạm Từ khóa cấm</option>
-                    <option value="fixed" <%=filterType==='fixed' ? 'selected' : '' %>>Các ảnh đã sửa (Đã khắc phục)</option>
+                    <option value="success" <%=filterType==='success' ? 'selected' : '' %>>Ảnh đã quét thành công
+                    </option>
+                    <option value="error_all" <%=filterType==='error_all' ? 'selected' : '' %>>Tất cả ảnh Lỗi (Đẩy lên
+                        đầu)</option>
+                    <option value="error_404" <%=filterType==='error_404' ? 'selected' : '' %>>Lỗi 404 (Ảnh không tồn
+                        tại)</option>
+                    <option value="error_timeout" <%=filterType==='error_timeout' ? 'selected' : '' %>>Lỗi Timeout (Kết
+                        nối quá hạn)</option>
+                    <option value="error_invalid_url" <%=filterType==='error_invalid_url' ? 'selected' : '' %>>Lỗi
+                        Invalid URL (Sai cú pháp link)</option>
+                    <option value="error_decode" <%=filterType==='error_decode' ? 'selected' : '' %>>Lỗi Decode (File
+                        hỏng)</option>
+                    <option value="error_keyword" <%=filterType==='error_keyword' ? 'selected' : '' %>>Lỗi vi phạm Từ
+                        khóa cấm</option>
+                    <option value="fixed" <%=filterType==='fixed' ? 'selected' : '' %>>Các ảnh đã sửa (Đã khắc phục)
+                    </option>
                     <option value="ignored" <%=filterType==='ignored' ? 'selected' : '' %>>Các ảnh đã bỏ qua</option>
                 </select>
                 <select name="limit" onchange="this.form.submit()">
-                    <option value="50" <%= limit === 50 ? 'selected' : '' %>>50 kết quả/trang</option>
-                    <option value="100" <%= limit === 100 ? 'selected' : '' %>>100 kết quả/trang</option>
-                    <option value="200" <%= limit === 200 ? 'selected' : '' %>>200 kết quả/trang</option>
-                    <option value="500" <%= limit === 500 ? 'selected' : '' %>>500 kết quả/trang</option>
+                    <option value="50" <%=limit===50 ? 'selected' : '' %>>50 kết quả/trang</option>
+                    <option value="100" <%=limit===100 ? 'selected' : '' %>>100 kết quả/trang</option>
+                    <option value="200" <%=limit===200 ? 'selected' : '' %>>200 kết quả/trang</option>
+                    <option value="500" <%=limit===500 ? 'selected' : '' %>>500 kết quả/trang</option>
                 </select>
-                <input type="text" name="search" placeholder="Tìm kiếm text hoặc lỗi..." value="<%= searchKeyword %>" style="width: 250px;">
+                <input type="text" name="search" placeholder="Tìm kiếm text hoặc lỗi..." value="<%= searchKeyword %>"
+                    style="width: 250px;">
                 <button type="submit" class="btn-filter"><i class="fas fa-search"></i> Lọc / Tìm kiếm</button>
             </form>
         </div>
@@ -465,34 +605,41 @@
                                         viết</a>
                                 </td>
                                 <td>
-                                    <span style="font-size: 13px; color: #555;"><i class="far fa-calendar-alt"></i> <%= row.formattedDate %></span>
+                                    <span style="font-size: 13px; color: #555;"><i class="far fa-calendar-alt"></i>
+                                        <%= row.formattedDate %>
+                                    </span>
                                 </td>
                                 <td>
                                     <% if (row.status==='success' ) { %>
                                         <span class="badge badge-success" id="badge-<%= row.id %>">Thành công</span>
                                         <% if (row.isKeywordViolation) { %>
-                                            <span class="badge badge-warning" style="margin-left: 5px;">Vi phạm từ khóa</span>
-                                        <% } %>
-                                    <% } else { %>
-                                        <span class="badge badge-error" id="badge-<%= row.id %>">Lỗi</span>
-                                    <% } %>
+                                            <span class="badge badge-warning" style="margin-left: 5px;">Vi phạm từ
+                                                khóa</span>
+                                            <% } %>
+                                                <% } else { %>
+                                                    <span class="badge badge-error" id="badge-<%= row.id %>">Lỗi</span>
+                                                    <% } %>
                                 </td>
                                 <td>
                                     <div class="result-box <%= row.status === 'error' ? 'error-msg' : '' %>"
                                         id="res-<%= row.id %>">
                                         <% if (row.status==='success' ) { %>
                                             <%- row.displayHtml || '<i>(Không có chữ)</i>' %>
-                                        <% } else { %>
-                                            <i class="fas fa-exclamation-triangle"></i>
-                                            <%= row.error_message || 'Lỗi không xác định' %>
-                                        <% } %>
+                                                <% } else { %>
+                                                    <i class="fas fa-exclamation-triangle"></i>
+                                                    <%= row.error_message || 'Lỗi không xác định' %>
+                                                        <% } %>
                                     </div>
                                 </td>
                                 <td>
-                                    <button class="btn-ai" style="background-color: #27ae60; margin-bottom: 5px;" id="fix-btn-<%= row.id %>" onclick="resolveImageError('<%= row.id %>', 'fixed')">
+                                    <button class="btn-ai" style="background-color: #27ae60; margin-bottom: 5px;"
+                                        id="fix-btn-<%= row.id %>"
+                                        onclick="resolveImageError('<%= row.id %>', 'fixed')">
                                         <i class="fas fa-check-circle"></i> Đã sửa
                                     </button>
-                                    <button class="btn-ai" style="background-color: #95a5a6; margin-bottom: 5px;" id="ignore-btn-<%= row.id %>" onclick="resolveImageError('<%= row.id %>', 'ignored')">
+                                    <button class="btn-ai" style="background-color: #95a5a6; margin-bottom: 5px;"
+                                        id="ignore-btn-<%= row.id %>"
+                                        onclick="resolveImageError('<%= row.id %>', 'ignored')">
                                         <i class="fas fa-trash-alt"></i> Bỏ qua
                                     </button>
                                 </td>
@@ -514,8 +661,11 @@
                 <% let startPage=Math.max(1, currentPage - 5); let endPage=Math.min(totalPages, currentPage + 5); %>
 
                     <% if (currentPage> 1) { %>
-                        <a href="/scan-results?table=<%= table %>&filter=<%= filterType %>&limit=<%= limit %>&search=<%= encodeURIComponent(searchKeyword) %>&page=1">&laquo; Đầu</a>
-                        <a href="/scan-results?table=<%= table %>&filter=<%= filterType %>&limit=<%= limit %>&search=<%= encodeURIComponent(searchKeyword) %>&page=<%= currentPage - 1 %>">&lsaquo;</a>
+                        <a
+                            href="/scan-results?table=<%= table %>&filter=<%= filterType %>&limit=<%= limit %>&search=<%= encodeURIComponent(searchKeyword) %>&page=1">&laquo;
+                            Đầu</a>
+                        <a
+                            href="/scan-results?table=<%= table %>&filter=<%= filterType %>&limit=<%= limit %>&search=<%= encodeURIComponent(searchKeyword) %>&page=<%= currentPage - 1 %>">&lsaquo;</a>
                         <% } %>
 
                             <% for (let i=startPage; i <=endPage; i++) { %>
@@ -526,27 +676,64 @@
                                 <% } %>
 
                                     <% if (currentPage < totalPages) { %>
-                                        <a href="/scan-results?table=<%= table %>&filter=<%= filterType %>&limit=<%= limit %>&search=<%= encodeURIComponent(searchKeyword) %>&page=<%= currentPage + 1 %>">&rsaquo;</a>
-                                        <a href="/scan-results?table=<%= table %>&filter=<%= filterType %>&limit=<%= limit %>&search=<%= encodeURIComponent(searchKeyword) %>&page=<%= totalPages %>">Cuối &raquo;</a>
+                                        <a
+                                            href="/scan-results?table=<%= table %>&filter=<%= filterType %>&limit=<%= limit %>&search=<%= encodeURIComponent(searchKeyword) %>&page=<%= currentPage + 1 %>">&rsaquo;</a>
+                                        <a
+                                            href="/scan-results?table=<%= table %>&filter=<%= filterType %>&limit=<%= limit %>&search=<%= encodeURIComponent(searchKeyword) %>&page=<%= totalPages %>">Cuối
+                                            &raquo;</a>
                                         <% } %>
             </div>
             <% } %>
     </div>
 
     <!-- Floating Action Button for Whitelist -->
-    <div class="fab" id="fabWhitelist" title="Quản lý Whitelist">
+    <div class="fab" id="fabKeywords" title="Bộ tổng hợp từ khóa">
         <i class="fas fa-list-ul"></i>
     </div>
 
-    <!-- Whitelist Modal -->
-    <div id="whitelistModal" class="modal">
-        <div class="whitelist-modal-content">
-            <span class="close-modal" id="closeWhitelistModal" style="color: #aaa; right: 15px; top: 10px;">&times;</span>
-            <h2>Quản lý Từ khóa Bỏ qua (Whitelist)</h2>
-            <p>Mỗi từ khóa trên một dòng. Các từ này sẽ không bị coi là lỗi vi phạm. <br/><small>Lưu ý: Bạn cần tải lại trang hoặc filter lại để thấy kết quả mới.</small></p>
-            <textarea id="whitelistTextarea" class="whitelist-textarea" placeholder="Đang tải dữ liệu..."></textarea>
-            <div style="text-align: right;">
-                <button id="btnSaveWhitelist" class="btn-save-whitelist"><i class="fas fa-save"></i> Lưu Thay Đổi</button>
+    <!-- Keywords Modal -->
+    <div id="keywordsModal" class="modal">
+        <div class="keyword-modal-content">
+            <span class="close-modal" id="closeKeywordsModal" style="color: #aaa; right: 15px; top: 10px;">&times;</span>
+            <h2>Bộ tổng hợp từ khóa</h2>
+            <div class="keyword-columns">
+                <!-- Cột trái: Blacklist -->
+                <div class="keyword-col">
+                    <h3><i class="fas fa-ban" style="color: #e74c3c;"></i> Từ khóa cấm (Blacklist)</h3>
+                    
+                    <div class="keyword-group-header">
+                        <div class="keyword-group-title">Group 1 (Nhất, Duy nhất...)</div>
+                        <button class="btn-add-keyword" onclick="addKeyword('group1')"><i class="fas fa-plus"></i> Thêm</button>
+                    </div>
+                    <div id="group1List" class="keyword-list"></div>
+
+                    <div class="keyword-group-header">
+                        <div class="keyword-group-title">Group 2A</div>
+                        <button class="btn-add-keyword" onclick="addKeyword('group2a')"><i class="fas fa-plus"></i> Thêm</button>
+                    </div>
+                    <div id="group2aList" class="keyword-list"></div>
+
+                    <div class="keyword-group-header">
+                        <div class="keyword-group-title">Group 2B</div>
+                        <button class="btn-add-keyword" onclick="addKeyword('group2b')"><i class="fas fa-plus"></i> Thêm</button>
+                    </div>
+                    <div id="group2bList" class="keyword-list"></div>
+                </div>
+
+                <!-- Cột phải: Whitelist -->
+                <div class="keyword-col">
+                    <h3><i class="fas fa-check-circle" style="color: #27ae60;"></i> Từ khóa bỏ qua (Whitelist)</h3>
+                    
+                    <div class="keyword-group-header">
+                        <div class="keyword-group-title">Whitelist (Sẽ không báo lỗi)</div>
+                        <button class="btn-add-keyword" onclick="addKeyword('whitelist')"><i class="fas fa-plus"></i> Thêm</button>
+                    </div>
+                    <div id="whitelistList" class="keyword-list" style="max-height: 600px;"></div>
+                </div>
+            </div>
+            
+            <div style="text-align: right; border-top: 1px solid #eee; padding-top: 15px;">
+                <button id="btnSaveKeywords" class="btn-save-keywords"><i class="fas fa-save"></i> Lưu Thay Đổi</button>
             </div>
         </div>
     </div>
@@ -581,24 +768,24 @@
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ id: id, status: status })
             })
-            .then(res => res.json())
-            .then(data => {
-                if (data.success) {
-                    const row = document.getElementById('row-' + id);
-                    if (row) {
-                        row.remove();
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        const row = document.getElementById('row-' + id);
+                        if (row) {
+                            row.remove();
+                        }
+                    } else {
+                        alert('Lỗi: ' + data.message);
+                        btn.innerHTML = originalHtml;
+                        btn.disabled = false;
                     }
-                } else {
-                    alert('Lỗi: ' + data.message);
+                })
+                .catch(err => {
+                    alert('Lỗi kết nối: ' + err.message);
                     btn.innerHTML = originalHtml;
                     btn.disabled = false;
-                }
-            })
-            .catch(err => {
-                alert('Lỗi kết nối: ' + err.message);
-                btn.innerHTML = originalHtml;
-                btn.disabled = false;
-            });
+                });
         }
 
         // Scan logic
@@ -650,69 +837,197 @@
                 });
         }
 
-        // Whitelist Logic
-        const whitelistModal = document.getElementById("whitelistModal");
-        const fabWhitelist = document.getElementById("fabWhitelist");
-        const closeWhitelistModal = document.getElementById("closeWhitelistModal");
-        const whitelistTextarea = document.getElementById("whitelistTextarea");
-        const btnSaveWhitelist = document.getElementById("btnSaveWhitelist");
+        // Keywords & Stats Logic
+        const keywordsModal = document.getElementById("keywordsModal");
+        const fabKeywords = document.getElementById("fabKeywords");
+        const closeKeywordsModal = document.getElementById("closeKeywordsModal");
+        const btnSaveKeywords = document.getElementById("btnSaveKeywords");
 
-        fabWhitelist.onclick = function() {
-            whitelistModal.style.display = "block";
-            whitelistTextarea.value = "Đang tải dữ liệu...";
-            whitelistTextarea.disabled = true;
-            btnSaveWhitelist.disabled = true;
+        const lists = {
+            group1: document.getElementById("group1List"),
+            group2a: document.getElementById("group2aList"),
+            group2b: document.getElementById("group2bList"),
+            whitelist: document.getElementById("whitelistList")
+        };
+
+        const currentTable = '<%= table %>';
+        let currentKeywordsData = { group1: [], group2a: [], group2b: [], whitelist: [] };
+        let currentCounts = {};
+
+        function renderKeywordList(groupId) {
+            let html = '';
+            const keywordArray = currentKeywordsData[groupId] || [];
+            const badgeClass = groupId === 'whitelist' ? 'keyword-badge whitelist' : 'keyword-badge';
             
-            fetch('/api/whitelist')
+            keywordArray.forEach((kw, index) => {
+                const count = currentCounts[kw] || 0;
+                const safeKw = kw.replace(/'/g, "\\'");
+                html += `
+                    <div class="keyword-item" id="kw-item-${groupId}-${index}">
+                        <div class="keyword-item-header">
+                            <span>${kw} <span class="${badgeClass}" title="Số lần xuất hiện">${count}</span></span>
+                            <div>
+                                <button class="btn-stats" onclick="toggleStats(this, '${safeKw}', '${groupId}-${index}')">Thống kê</button>
+                                <button class="btn-icon" title="Sửa" onclick="editKeyword('${groupId}', ${index})"><i class="fas fa-edit"></i></button>
+                                <button class="btn-icon delete" title="Xóa" onclick="deleteKeyword('${groupId}', ${index})"><i class="fas fa-trash"></i></button>
+                            </div>
+                        </div>
+                        <div id="stats-container-${groupId}-${index}" class="inline-stats-container" style="display:none;"></div>
+                    </div>
+                `;
+            });
+            lists[groupId].innerHTML = html;
+        }
+
+        function addKeyword(groupId) {
+            const kw = prompt("Nhập từ khóa mới:");
+            if (kw && kw.trim() !== "") {
+                if (!currentKeywordsData[groupId]) currentKeywordsData[groupId] = [];
+                currentKeywordsData[groupId].push(kw.trim());
+                renderKeywordList(groupId);
+            }
+        }
+
+        function editKeyword(groupId, index) {
+            const currentKw = currentKeywordsData[groupId][index];
+            const newKw = prompt("Sửa từ khóa:", currentKw);
+            if (newKw !== null && newKw.trim() !== "") {
+                currentKeywordsData[groupId][index] = newKw.trim();
+                renderKeywordList(groupId);
+            }
+        }
+
+        function deleteKeyword(groupId, index) {
+            const kw = currentKeywordsData[groupId][index];
+            if (confirm(`Bạn có chắc muốn xóa từ khóa "${kw}"?`)) {
+                currentKeywordsData[groupId].splice(index, 1);
+                renderKeywordList(groupId);
+            }
+        }
+
+        fabKeywords.onclick = function () {
+            keywordsModal.style.display = "block";
+            btnSaveKeywords.disabled = true;
+
+            fetch(`/api/keywords/all?table=${currentTable}`)
                 .then(res => res.json())
                 .then(data => {
                     if (data.success) {
-                        whitelistTextarea.value = data.whitelist.join('\n');
-                        whitelistTextarea.disabled = false;
-                        btnSaveWhitelist.disabled = false;
+                        currentKeywordsData = data.data;
+                        currentCounts = data.counts || {};
+                        Object.keys(lists).forEach(key => renderKeywordList(key));
+                        btnSaveKeywords.disabled = false;
                     } else {
-                        whitelistTextarea.value = "Lỗi khi tải dữ liệu: " + data.message;
+                        alert("Lỗi khi tải dữ liệu: " + data.message);
                     }
                 })
-                .catch(err => {
-                    whitelistTextarea.value = "Lỗi kết nối: " + err.message;
+                .catch(err => alert("Lỗi kết nối: " + err.message));
+        }
+
+        closeKeywordsModal.onclick = function () { keywordsModal.style.display = "none"; }
+        keywordsModal.onclick = function (event) { if (event.target === keywordsModal) keywordsModal.style.display = "none"; }
+
+        btnSaveKeywords.onclick = function () {
+            btnSaveKeywords.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang lưu...';
+            btnSaveKeywords.disabled = true;
+
+            fetch('/api/keywords/save', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ data: currentKeywordsData })
+            })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('Lưu thành công! Các thay đổi đã được áp dụng.');
+                        currentKeywordsData = data.data;
+                        Object.keys(lists).forEach(key => renderKeywordList(key));
+                    } else {
+                        alert('Lỗi: ' + data.message);
+                    }
+                })
+                .catch(err => alert('Lỗi kết nối: ' + err.message))
+                .finally(() => {
+                    btnSaveKeywords.innerHTML = '<i class="fas fa-save"></i> Lưu Thay Đổi';
+                    btnSaveKeywords.disabled = false;
                 });
         }
 
-        closeWhitelistModal.onclick = function() {
-            whitelistModal.style.display = "none";
+        // Inline Stats Logic
+        function toggleStats(btnElement, keyword, containerId) {
+            const container = document.getElementById(`stats-container-${containerId}`);
+            if (container.style.display === 'block') {
+                container.style.display = 'none';
+                btnElement.innerText = 'Thống kê';
+                return;
+            }
+
+            container.style.display = 'block';
+            btnElement.innerText = 'Đóng';
+            container.innerHTML = '<div style="text-align:center;"><i class="fas fa-spinner fa-spin"></i> Đang tải...</div>';
+
+            fetch(`/api/keywords/stats?keyword=${encodeURIComponent(keyword)}&table=${currentTable}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        renderInlineStatsTree(container, data.stats);
+                    } else {
+                        container.innerHTML = `<div style="color: red;">Lỗi: ${data.message}</div>`;
+                    }
+                })
+                .catch(err => {
+                    container.innerHTML = `<div style="color: red;">Lỗi kết nối: ${err.message}</div>`;
+                });
         }
 
-        whitelistModal.onclick = function(event) { 
-            if (event.target === whitelistModal) whitelistModal.style.display = "none"; 
+        function renderInlineStatsTree(container, stats) {
+            if (stats.total === 0) {
+                container.innerHTML = '<div style="color: #27ae60; font-weight: bold;">Không có vi phạm nào cho từ khóa này.</div>';
+                return;
+            }
+
+            let html = `<div><strong>Tổng cộng: ${stats.total} vi phạm</strong></div><div style="margin-top: 5px;">`;
+
+            for (const catAlias in stats.categories) {
+                const catData = stats.categories[catAlias];
+                html += `
+                    <div style="margin-left: 10px; margin-top: 5px;">
+                        <span class="tree-toggle" style="cursor:pointer; color:#e67e22; font-weight:bold; margin-right:5px;" onclick="toggleNode(this)">[+]</span>
+                        <strong>${catAlias} (${catData.count})</strong>
+                        <div class="tree-children" style="display: none; margin-left: 15px;">
+                `;
+                
+                catData.articles.forEach(article => {
+                    html += `
+                        <div style="margin-top: 3px;">
+                            <span class="tree-toggle" style="cursor:pointer; color:#3498db; margin-right:5px;" onclick="toggleNode(this)">[+]</span>
+                            <span>#${article.article_id}: <a href="#" style="color: #2980b9; text-decoration:none;">${article.title || 'Không có tiêu đề'}</a> (${article.images.length})</span>
+                            <div class="tree-children" style="display: none; margin-left: 15px; margin-top: 3px;">
+                    `;
+                    article.images.forEach(img => {
+                        html += `<div><img src="${img}" style="width: 80px; border: 1px solid #ccc; border-radius: 4px; margin-bottom: 3px; cursor:pointer;" onclick="openModal('${img}')"></div>`;
+                    });
+                    html += `</div></div>`;
+                });
+
+                html += `</div></div>`;
+            }
+
+            html += '</div>';
+            container.innerHTML = html;
         }
 
-        btnSaveWhitelist.onclick = function() {
-            const lines = whitelistTextarea.value.split('\n');
-            btnSaveWhitelist.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang lưu...';
-            btnSaveWhitelist.disabled = true;
-            
-            fetch('/api/whitelist', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ whitelist: lines })
-            })
-            .then(res => res.json())
-            .then(data => {
-                if (data.success) {
-                    alert('Lưu thành công! Vui lòng ấn nút lọc lại trang để kết quả áp dụng.');
-                    whitelistModal.style.display = "none";
+        function toggleNode(element) {
+            const children = element.parentElement.querySelector('.tree-children');
+            if (children) {
+                if (children.style.display === 'none') {
+                    children.style.display = 'block';
+                    element.innerText = '[-]';
                 } else {
-                    alert('Lỗi: ' + data.message);
+                    children.style.display = 'none';
+                    element.innerText = '[+]';
                 }
-            })
-            .catch(err => {
-                alert('Lỗi kết nối: ' + err.message);
-            })
-            .finally(() => {
-                btnSaveWhitelist.innerHTML = '<i class="fas fa-save"></i> Lưu Thay Đổi';
-                btnSaveWhitelist.disabled = false;
-            });
+            }
         }
     </script>
 </body>

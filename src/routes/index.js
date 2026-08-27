@@ -25,9 +25,10 @@ router.get('/api/image-error/batch-next', ListController.getNextBatchForScan);
 
 router.get('/scan-results', ScanResultController.getIndex);
 
-// Whitelist APIs
-router.get('/api/whitelist', KeywordController.getWhitelist);
-router.post('/api/whitelist', express.json(), KeywordController.saveWhitelist);
+// Keyword APIs
+router.get('/api/keywords/all', KeywordController.getAllKeywords);
+router.post('/api/keywords/save', express.json(), KeywordController.saveKeywords);
+router.get('/api/keywords/stats', KeywordController.getKeywordStats);
 
 router.get('/live-check', LiveCheckController.getIndex);
 router.get('/api/live-check-stream', LiveCheckController.streamCheck);

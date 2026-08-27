@@ -97,10 +97,16 @@ class ImageModel {
         return rows[0] || { total_images: 0, total_articles: 0, total_errors: 0, total_successes: 0, total_fixed: 0 };
     }
 
-    static async getResultsByFilter(tableParam, filterType, limit, offset, ruleSet, searchKeyword) {
+    static async getResultsByFilter(tableParam, filterType, limit, offset, ruleSet, searchKeyword, categoryAliases = []) {
         let whereClause = "hi.table_name = ?";
         let orderBy = "ORDER BY a.created_time DESC, hi.id DESC";
         const params = [tableParam];
+
+        if (categoryAliases && categoryAliases.length > 0) {
+            const placeholders = categoryAliases.map(() => '?').join(',');
+            whereClause += ` AND a.category_alias IN (${placeholders})`;
+            params.push(...categoryAliases);
+        }
 
         if (filterType === 'error_all') {
             whereClause += " AND (resolve_status = 'pending' OR resolve_status IS NULL)";
@@ -116,7 +122,6 @@ class ImageModel {
         } else if (filterType === 'success') {
             whereClause += " AND hi.status = 'success'";
         } else if (filterType === 'error_keyword') {
-            // Đối với keyword, lấy toàn bộ bản ghi success để filter trên Node.js
             whereClause += " AND hi.status = 'success' AND (resolve_status = 'pending' OR resolve_status IS NULL)";
         } else if (filterType === 'fixed') {
             whereClause += " AND resolve_status = 'fixed'";
@@ -139,7 +144,7 @@ class ImageModel {
             ${filterType === 'error_keyword' ? '' : 'LIMIT ? OFFSET ?'}
         `;
 
-        const countSql = `SELECT COUNT(*) as total FROM hungnm_image hi WHERE ${whereClause}`;
+        const countSql = `SELECT COUNT(*) as total FROM hungnm_image hi LEFT JOIN ${tableParam} a ON hi.article_id = a.id WHERE ${whereClause}`;
 
         if (filterType !== 'error_keyword') {
             const countParams = [...params];
@@ -151,12 +156,10 @@ class ImageModel {
                 totalCount: countRows[0].total
             };
         } else {
-            // Lấy tất cả ảnh success và filter bằng JS
             const [allRows] = await pool.query(sql, params);
             const { textMatchesKeywords } = require('../utils/textHelper');
             const errorRows = allRows.filter(row => textMatchesKeywords(row.text_in_image, ruleSet));
 
-            // Phân trang trên mảng kết quả
             const paginatedRows = errorRows.slice(offset, offset + limit);
 
             return {
@@ -169,6 +172,75 @@ class ImageModel {
     static async updateResolveStatus(id, status) {
         const sql = `UPDATE hungnm_image SET resolve_status = ? WHERE id = ?`;
         await pool.query(sql, [status, id]);
+    }
+
+    static async getKeywordStats(keyword, tableParam) {
+        const likeStr = '%' + keyword + '%';
+        const sql = `
+            SELECT hi.article_id, a.category_alias, hi.image_url, a.title 
+            FROM hungnm_image hi
+            LEFT JOIN ${tableParam} a ON hi.article_id = a.id
+            WHERE hi.table_name = ? AND hi.status = 'success' AND hi.text_in_image LIKE ?
+        `;
+        
+        const [rows] = await pool.query(sql, [tableParam, likeStr]);
+        
+        const stats = {
+            total: rows.length,
+            categories: {}
+        };
+        
+        for (const row of rows) {
+            const cat = row.category_alias || 'Khác';
+            if (!stats.categories[cat]) {
+                stats.categories[cat] = {
+                    count: 0,
+                    articles: {}
+                };
+            }
+            stats.categories[cat].count++;
+            
+            // Dùng object để gộp các ảnh chung một bài viết
+            if (!stats.categories[cat].articles[row.article_id]) {
+                stats.categories[cat].articles[row.article_id] = {
+                    article_id: row.article_id,
+                    title: row.title,
+                    images: []
+                };
+            }
+            stats.categories[cat].articles[row.article_id].images.push(row.image_url);
+        }
+        
+        // Chuyển articles từ object sang mảng
+        for (const cat in stats.categories) {
+            stats.categories[cat].articles = Object.values(stats.categories[cat].articles);
+        }
+        
+        return stats;
+    }
+
+    static async getBulkKeywordStats(keywords, tableParam) {
+        if (!keywords || keywords.length === 0) return {};
+        
+        const sql = `SELECT text_in_image FROM hungnm_image WHERE table_name = ? AND status = 'success'`;
+        const [rows] = await pool.query(sql, [tableParam]);
+        
+        const counts = {};
+        keywords.forEach(kw => counts[kw] = 0);
+        
+        for (const row of rows) {
+            const text = row.text_in_image;
+            if (!text) continue;
+            const lowerText = text.toLowerCase();
+            
+            for (const kw of keywords) {
+                if (lowerText.includes(kw.toLowerCase())) {
+                    counts[kw]++;
+                }
+            }
+        }
+        
+        return counts;
     }
 }
 

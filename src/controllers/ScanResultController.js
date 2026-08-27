@@ -1,4 +1,5 @@
 const ImageModel = require('../models/ImageModel');
+const ArticleModel = require('../models/ArticleModel');
 const { getArticleUrl, getEditUrl } = require('../utils/linkHelper');
 const { getActiveRuleSet } = require('../models/RuleSetModel');
 const { highlightText } = require('../utils/textHelper');
@@ -14,23 +15,60 @@ class ScanResultController {
             const offset = (page - 1) * limit;
             const filterType = req.query.filter || ''; // Get filter from URL
             const searchKeyword = req.query.search || ''; // Get search keyword
+            const selectedCategory = req.query.category || ''; // Get selected category
             
             const stats = await ImageModel.getStats(tableParam);
             const ruleSet = getActiveRuleSet(req);
             
-            const { rows, totalCount } = await ImageModel.getResultsByFilter(tableParam, filterType, limit, offset, ruleSet, searchKeyword);
+            // Lấy danh mục để render
+            const categories = await ArticleModel.getCategories(tableParam);
+            
+            // Tìm tất cả các category_alias của category con/cháu nếu có selectedCategory
+            let categoryAliases = [];
+            if (selectedCategory) {
+                categoryAliases.push(selectedCategory);
+                // Đệ quy lấy con cháu
+                const findChildrenAliases = (cats, targetAlias) => {
+                    let targetCat = null;
+                    const search = (list) => {
+                        for (const cat of list) {
+                            if (cat.category_alias === targetAlias) {
+                                targetCat = cat;
+                                return;
+                            }
+                            if (cat.children && cat.children.length > 0) {
+                                search(cat.children);
+                            }
+                        }
+                    };
+                    search(cats);
+                    
+                    if (targetCat) {
+                        const getAliases = (node) => {
+                            if (node.children && node.children.length > 0) {
+                                for (const child of node.children) {
+                                    if (child.category_alias) {
+                                        categoryAliases.push(child.category_alias);
+                                        getAliases(child);
+                                    }
+                                }
+                            }
+                        };
+                        getAliases(targetCat);
+                    }
+                };
+                findChildrenAliases(categories, selectedCategory);
+            }
+            
+            const { rows, totalCount } = await ImageModel.getResultsByFilter(tableParam, filterType, limit, offset, ruleSet, searchKeyword, categoryAliases);
             
             const totalPages = Math.ceil(totalCount / limit);
             
             const formattedRows = rows.map(row => {
-                // getArticleUrl and getEditUrl need an object with `id`, `alias`, `category_alias`
-                // row already has alias, category_alias. We need to pass article_id as id.
                 const rowForLink = { ...row, id: row.article_id };
                 const articleUrl = row.alias ? getArticleUrl(rowForLink, tableParam) : '#';
                 const editUrl = row.article_id ? getEditUrl(rowForLink, tableParam) : '#';
                 
-                // If filtering by keyword or just displaying, we might want to highlight
-                // But only if it's a success image with keywords
                 let displayHtml = row.text_in_image;
                 let isKeywordViolation = false;
                 
@@ -67,7 +105,9 @@ class ScanResultController {
                 totalCount,
                 filterType,
                 limit,
-                searchKeyword
+                searchKeyword,
+                categories,
+                selectedCategory
             });
         } catch (error) {
             console.error('Error in ScanResultController.getIndex:', error);
