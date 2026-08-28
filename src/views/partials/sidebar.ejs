@@ -1,0 +1,79 @@
+<!-- Sidebar Component -->
+<aside 
+    class="flex flex-col h-full bg-white border-r border-gray-200 transition-all duration-300 shadow-sm relative"
+    :class="sidebarExpanded ? 'w-64' : 'w-20'"
+>
+    <!-- Header Sidebar -->
+    <div class="h-16 flex items-center justify-between px-4 border-b border-gray-200">
+        <div class="flex items-center gap-3 overflow-hidden whitespace-nowrap" x-show="sidebarExpanded" x-transition.opacity.duration.300ms>
+            <div class="w-8 h-8 rounded bg-blue-600 flex items-center justify-center text-white font-bold text-lg">
+                <i class="fas fa-check-double"></i>
+            </div>
+            <span class="font-bold text-gray-800 text-lg">Sửa Chữa</span>
+        </div>
+        
+        <!-- Toggle Button -->
+        <button 
+            @click="sidebarExpanded = !sidebarExpanded"
+            class="text-gray-500 hover:text-blue-600 hover:bg-blue-50 p-2 rounded-lg transition-colors focus:outline-none"
+            :class="sidebarExpanded ? '' : 'mx-auto'"
+            title="Thu gọn/Mở rộng menu"
+        >
+            <i class="fas" :class="sidebarExpanded ? 'fa-chevron-left' : 'fa-bars'"></i>
+        </button>
+    </div>
+
+    <!-- Navigation Links -->
+    <nav class="flex-1 overflow-y-auto py-4 px-3 flex flex-col gap-1">
+        <% 
+            const currentPath = typeof path !== 'undefined' ? path : '/';
+            const navItems = [
+                { path: '/', icon: 'fa-home', label: 'Content Checker', color: 'text-blue-600' },
+                { path: '/list', icon: 'fa-image', label: 'Quản lý Hình ảnh', color: 'text-indigo-600' },
+                { path: '/live-check', icon: 'fa-globe', label: 'Live Check Web', color: 'text-orange-500' },
+                { path: '/ai-preview', icon: 'fa-magic', label: 'AI Rewrite', color: 'text-purple-600' },
+                { path: '/preview', icon: 'fa-eye', label: 'Preview Thay Thế', color: 'text-teal-600' },
+                { path: '/scan-results', icon: 'fa-chart-bar', label: 'Kết quả Scan', color: 'text-pink-600' }
+            ];
+        %>
+
+        <% navItems.forEach(item => { 
+            const isActive = currentPath === item.path || (item.path !== '/' && currentPath.startsWith(item.path));
+        %>
+            <a 
+                href="<%= item.path %>" 
+                class="flex items-center px-3 py-2.5 rounded-lg transition-colors group relative <%= isActive ? 'bg-blue-50 text-blue-700 font-medium' : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900' %>"
+                :title="!sidebarExpanded ? '<%= item.label %>' : ''"
+            >
+                <!-- Icon -->
+                <div class="flex items-center justify-center" :class="sidebarExpanded ? 'mr-3' : 'mx-auto'">
+                    <i class="fas <%= item.icon %> text-lg <%= isActive ? item.color : 'text-gray-400 group-hover:' + item.color %>"></i>
+                </div>
+                
+                <!-- Label -->
+                <span 
+                    class="whitespace-nowrap truncate" 
+                    x-show="sidebarExpanded"
+                    x-transition.opacity.duration.300ms
+                >
+                    <%= item.label %>
+                </span>
+                
+                <!-- Tooltip for collapsed mode (Optional purely CSS) -->
+                <div x-show="!sidebarExpanded" class="absolute left-full top-1/2 -translate-y-1/2 ml-2 px-2 py-1 bg-gray-800 text-white text-xs rounded opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all whitespace-nowrap z-50">
+                    <%= item.label %>
+                </div>
+            </a>
+        <% }) %>
+    </nav>
+    
+    <!-- Footer Sidebar -->
+    <div class="p-4 border-t border-gray-200">
+        <div class="flex items-center text-xs text-gray-400 justify-center" x-show="!sidebarExpanded">
+            v1.0
+        </div>
+        <div class="text-xs text-gray-500 whitespace-nowrap" x-show="sidebarExpanded">
+            &copy; 2026 Content Checker
+        </div>
+    </div>
+</aside>

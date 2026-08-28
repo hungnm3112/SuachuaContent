@@ -1,875 +1,506 @@
-<!DOCTYPE html>
-<html lang="vi">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Danh sách bài viết - Content Checker</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <style>
-        body {
-            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            color: #333;
-            background-color: #f5f7fa;
-            margin: 0;
-            padding: 0;
-        }
-        .header {
-            background-color: #2c3e50;
-            padding: 20px;
-            color: white;
-            text-align: center;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
-        }
-        .header h1 {
-            margin: 0;
-            font-size: 28px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 15px;
-        }
-        .btn-action {
-            display: inline-block;
-            background: #95a5a6;
-            color: white;
-            text-decoration: none;
-            padding: 8px 15px;
-            border-radius: 4px;
-            font-size: 14px;
-            margin-left: 10px;
-            border: none;
-            cursor: pointer;
-        }
-        .btn-action:hover {
-            background: #7f8c8d;
-        }
-        .layout {
-            display: flex;
-            max-width: 1400px;
-            margin: 0 auto;
-            padding: 30px 20px;
-            gap: 30px;
-            align-items: flex-start;
-        }
-        .sidebar {
-            width: 320px;
-            flex-shrink: 0;
-            background: white;
-            padding: 20px;
-            border-radius: 8px;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
-            position: sticky;
-            top: 20px;
-            max-height: calc(100vh - 40px);
-            overflow-y: auto;
-        }
-        .main-content {
-            flex: 1;
-            min-width: 0;
-        }
+<div class="p-6">
+    <!-- Header/Toolbar -->
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+        <div>
+            <h1 class="text-2xl font-bold text-gray-800 flex items-center gap-2">
+                Quản lý Bài viết (Grid View)
+            </h1>
+            <p class="text-sm text-gray-500 mt-1">Quản lý và quét lỗi hình ảnh trong các bài viết</p>
+        </div>
         
-        .tree-all {
-            display: block;
-            padding: 10px 15px;
-            background: #ecf0f1;
-            color: #2c3e50;
-            text-decoration: none;
-            font-weight: bold;
-            border-radius: 4px;
-            margin-bottom: 15px;
-            transition: background 0.2s;
-        }
-        .tree-all:hover { background: #bdc3c7; }
-        .tree-all.active { background: #3498db; color: white; }
-        .tree-node { margin-bottom: 5px; }
-        .tree-summary {
-            cursor: pointer;
-            padding: 8px 10px;
-            border-radius: 4px;
-            transition: background 0.2s;
-            list-style: none;
-            display: flex;
-            align-items: center;
-        }
-        .tree-summary::-webkit-details-marker { display: none; }
-        .tree-summary:hover { background: #f8f9fa; }
-        .tree-icon {
-            display: inline-block;
-            width: 20px;
-            font-size: 10px;
-            transition: transform 0.2s;
-            color: #7f8c8d;
-        }
-        details[open] > .tree-summary .tree-icon { transform: rotate(90deg); }
-        .tree-link {
-            text-decoration: none;
-            color: #34495e;
-            flex: 1;
-            display: block;
-            font-size: 14.5px;
-        }
-        .tree-link:hover { color: #2980b9; }
-        .tree-link.active {
-            font-weight: bold;
-            color: #e74c3c;
-        }
-        .tree-children {
-            padding-left: 20px;
-            border-left: 1px dashed #bdc3c7;
-            margin-left: 14px;
-            margin-top: 5px;
-        }
-        .tree-leaf {
-            padding: 8px 10px 8px 30px;
-        }
-        
-        .article-section {
-            background: white;
-            border-radius: 8px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-            margin-bottom: 30px;
-            overflow: hidden;
-        }
-        .section-header {
-            background-color: #f8f9fa;
-            padding: 15px 20px;
-            border-bottom: 1px solid #e9ecef;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 15px;
-        }
-        .section-header-info { flex: 1; }
-        .section-title {
-            margin: 0 0 5px 0;
-            font-size: 18px;
-            color: #2c3e50;
-        }
-        .section-meta {
-            font-size: 13px;
-            color: #7f8c8d;
-        }
-        .section-meta span { margin-right: 15px; }
-        .section-actions {
-            display: flex;
-            gap: 10px;
-        }
-        .btn-view, .btn-edit, .btn-scan-all {
-            padding: 6px 12px;
-            border-radius: 4px;
-            text-decoration: none;
-            color: white;
-            font-size: 13px;
-            transition: opacity 0.2s;
-            border: none;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            gap: 5px;
-        }
-        .btn-view { background-color: #3498db; }
-        .btn-edit { background-color: #f39c12; }
-        .btn-scan-all { background-color: #8e44ad; }
-        .btn-view:hover, .btn-edit:hover, .btn-scan-all:hover { opacity: 0.9; }
-
-        .section-body { padding: 20px; }
-        .image-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 15px;
-        }
-        @media (max-width: 1200px) { .image-grid { grid-template-columns: repeat(3, 1fr); } }
-        @media (max-width: 900px) { .image-grid { grid-template-columns: repeat(2, 1fr); } }
-        @media (max-width: 600px) { .image-grid { grid-template-columns: 1fr; } }
-        
-        .image-item {
-            border: 1px solid #ddd;
-            border-radius: 6px;
-            padding: 10px;
-            text-align: center;
-            transition: all 0.2s;
-            background: #fff;
-            display: flex;
-            flex-direction: column;
-        }
-        .image-item.error {
-            border: 2px solid #e74c3c;
-            background: #fdf2f1;
-        }
-        .image-item img {
-            width: 100%;
-            height: 150px;
-            object-fit: contain;
-            margin-bottom: 10px;
-            background: #f8f9fa;
-            cursor: zoom-in;
-        }
-        .image-type {
-            font-size: 11px;
-            background: #eee;
-            padding: 2px 6px;
-            border-radius: 10px;
-            display: inline-block;
-            margin-bottom: 8px;
-            color: #555;
-        }
-        .checkbox-container {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            cursor: pointer;
-            font-weight: bold;
-            color: #333;
-            user-select: none;
-        }
-        .checkbox-container input {
-            width: 18px;
-            height: 18px;
-            cursor: pointer;
-        }
-        .action-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-top: auto;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-        .eye-icon {
-            color: #3498db;
-            cursor: pointer;
-            font-size: 16px;
-            transition: color 0.2s;
-        }
-        .eye-icon:hover { color: #2980b9; }
-        
-        .btn-scan-single {
-            background-color: #9b59b6;
-            color: white;
-            border: none;
-            border-radius: 4px;
-            padding: 4px 8px;
-            font-size: 11px;
-            cursor: pointer;
-            transition: background 0.2s;
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            width: 100%;
-            justify-content: center;
-        }
-        .btn-scan-single:hover { background-color: #8e44ad; }
-        
-        .no-data {
-            text-align: center;
-            padding: 50px;
-            background: white;
-            border-radius: 8px;
-            color: #7f8c8d;
-            font-size: 18px;
-        }
-
-        .highlight {
-            background-color: yellow;
-            color: red;
-            font-weight: bold;
-            padding: 0 2px;
-            border-radius: 2px;
-        }
-        
-        .extracted-text-box {
-            font-size: 11px;
-            text-align: left;
-            background: #f9f9f9;
-            border: 1px dashed #bdc3c7;
-            padding: 8px;
-            margin-top: 10px;
-            border-radius: 4px;
-            max-height: 100px;
-            overflow-y: auto;
-            color: #555;
-            word-wrap: break-word;
-        }
-        
-        .batch-scan-panel {
-            position: fixed;
-            bottom: 20px;
-            right: 20px;
-            background: white;
-            border-radius: 8px;
-            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
-            padding: 15px;
-            width: 350px;
-            z-index: 100;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            border-top: 4px solid #8e44ad;
-        }
-        .batch-scan-panel h3 { margin: 0 0 5px 0; font-size: 15px; color: #2c3e50; }
-        .batch-scan-panel .progress-container { width: 100%; background: #ecf0f1; border-radius: 4px; overflow: hidden; height: 10px; }
-        .batch-scan-panel .progress-bar { width: 0%; background: #8e44ad; height: 100%; transition: width 0.3s; }
-        .batch-scan-panel .status { font-size: 12px; color: #7f8c8d; min-height: 18px; }
-        .batch-scan-panel .actions { display: flex; gap: 10px; margin-top: 5px; }
-        .batch-scan-panel .btn { flex: 1; padding: 6px; border: none; border-radius: 4px; cursor: pointer; color: white; font-weight: bold; font-size: 12px; }
-        .btn-start { background: #3498db; }
-        .btn-pause { background: #e74c3c; }
-        .btn-reset { background: #95a5a6; }
-        
-        /* Modal Styles */
-        .modal {
-            display: none;
-            position: fixed;
-            z-index: 1000;
-            padding-top: 60px;
-            left: 0;
-            top: 0;
-            width: 100%;
-            height: 100%;
-            overflow: auto;
-            background-color: rgba(0,0,0,0.85);
-            backdrop-filter: blur(5px);
-        }
-        .modal-content {
-            margin: auto;
-            display: block;
-            max-width: 90%;
-            max-height: 85vh;
-            object-fit: contain;
-            border-radius: 8px;
-            box-shadow: 0 5px 25px rgba(0,0,0,0.5);
-            animation-name: zoom;
-            animation-duration: 0.3s;
-        }
-        @keyframes zoom {
-            from {transform:scale(0.95); opacity: 0;} 
-            to {transform:scale(1); opacity: 1;}
-        }
-        .close-modal {
-            position: absolute;
-            top: 15px;
-            right: 35px;
-            color: #f1f1f1;
-            font-size: 40px;
-            font-weight: bold;
-            transition: 0.3s;
-            cursor: pointer;
-        }
-        .close-modal:hover { color: #bbb; text-decoration: none; }
-
-        .pagination-container {
-            background: white;
-            padding: 15px;
-            border-radius: 8px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-top: 30px;
-            flex-wrap: wrap;
-            gap: 15px;
-        }
-        .pagination-links {
-            display: flex;
-            gap: 5px;
-            align-items: center;
-        }
-        .page-link {
-            display: inline-block;
-            padding: 8px 12px;
-            background: #ecf0f1;
-            color: #2c3e50;
-            text-decoration: none;
-            border-radius: 4px;
-            transition: all 0.2s;
-        }
-        .page-link:hover { background: #bdc3c7; }
-        .page-link.active { background: #3498db; color: white; }
-        
-        .page-jump {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .page-jump input {
-            width: 60px;
-            padding: 6px;
-            border: 1px solid #bdc3c7;
-            border-radius: 4px;
-            text-align: center;
-        }
-        .page-jump button {
-            padding: 6px 12px;
-            background: #2ecc71;
-            color: white;
-            border: none;
-            border-radius: 4px;
-            cursor: pointer;
-        }
-        .page-jump button:hover { background: #27ae60; }
-    </style>
-</head>
-<body>
-    <div class="header">
-        <h1>
-            Quản lý Bài viết (Grid View)
-            <a href="/" class="btn-action" style="background-color: #34495e;"><i class="fas fa-home"></i> Trở về Home</a>
-            <a href="/list/export?table=<%= currentTable %><%= currentCategory ? '&category=' + currentCategory : '' %>" target="_blank" class="btn-action" style="background-color: #27ae60;"><i class="fas fa-file-excel"></i> Xuất Excel</a>
-        </h1>
-        <div style="margin-top: 15px;">
-            <form id="filterForm" method="GET" action="/list">
+        <div class="flex flex-wrap gap-2 items-center">
+            <form id="filterForm" method="GET" action="/list" class="mr-4">
                 <input type="hidden" name="category" id="categoryInput" value="<%= currentCategory || '' %>">
-                <label for="tableSelect" style="color: #ecf0f1; margin-right: 10px;">Chọn bảng dữ liệu:</label>
-                <select id="tableSelect" name="table" onchange="document.getElementById('categoryInput').value=''; document.getElementById('filterForm').submit()" style="padding: 5px; border-radius: 4px;">
-                    <option value="fs_news" <%= currentTable === 'fs_news' ? 'selected' : '' %>>Tin tức (fs_news)</option>
-                    <option value="fs_contents" <%= currentTable === 'fs_contents' ? 'selected' : '' %>>Nội dung tĩnh (fs_contents)</option>
-                </select>
+                <div class="flex items-center gap-2">
+                    <label for="tableSelect" class="text-xs font-medium text-gray-500 uppercase tracking-wider">Bảng dữ liệu:</label>
+                    <select id="tableSelect" name="table" onchange="document.getElementById('categoryInput').value=''; document.getElementById('filterForm').submit()" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 p-2">
+                        <option value="fs_news" <%= currentTable === 'fs_news' ? 'selected' : '' %>>Tin tức (fs_news)</option>
+                        <option value="fs_contents" <%= currentTable === 'fs_contents' ? 'selected' : '' %>>Nội dung tĩnh (fs_contents)</option>
+                    </select>
+                </div>
             </form>
+            
+            <a href="/list/export?table=<%= currentTable %><%= currentCategory ? '&category=' + currentCategory : '' %>" target="_blank" class="px-4 py-2 bg-green-50 text-green-600 hover:bg-green-100 rounded-lg text-sm font-medium transition-colors border border-green-200">
+                <i class="fas fa-file-excel mr-1"></i> Xuất Excel
+            </a>
         </div>
     </div>
 
-    <div class="layout">
-        <div class="sidebar">
-            <h3 style="margin-top: 0; color: #2c3e50; font-size: 18px; margin-bottom: 15px;">Danh mục</h3>
-            <a href="/list?table=<%= currentTable %>" class="tree-all <%= !currentCategory ? 'active' : '' %>">Tất cả bài viết</a>
+    <!-- Main Layout (Categories + Articles) -->
+    <div class="flex flex-col md:flex-row gap-6 items-start">
+        <!-- Categories Panel -->
+        <div class="w-full md:w-64 flex-shrink-0 bg-white p-4 rounded-xl shadow-sm border border-gray-100 sticky top-4">
+            <h3 class="text-lg font-bold text-gray-800 mb-4 border-b pb-2">Danh mục</h3>
+            <a href="/list?table=<%= currentTable %>" class="block px-3 py-2 rounded-lg font-medium transition-colors mb-4 <%= !currentCategory ? 'bg-blue-500 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200' %>">
+                Tất cả bài viết
+            </a>
             
-            <% 
-            function hasActiveChild(node, activeAlias) {
-                if (node.category_alias === activeAlias) return true;
-                if (node.children) {
-                    for (let child of node.children) {
-                        if (hasActiveChild(child, activeAlias)) return true;
+            <div class="overflow-y-auto max-h-[60vh] pr-2 custom-scrollbar">
+                <% 
+                function hasActiveChild(node, activeAlias) {
+                    if (node.category_alias === activeAlias) return true;
+                    if (node.children) {
+                        for (let child of node.children) {
+                            if (hasActiveChild(child, activeAlias)) return true;
+                        }
                     }
+                    return false;
                 }
-                return false;
-            }
-            
-            function renderTree(node) { 
-                var hasChildren = node.children && node.children.length > 0;
-                var isActive = node.category_alias === currentCategory;
-                var isOpen = hasActiveChild(node, currentCategory);
                 
-                if (hasChildren) { 
-            %>
-                <details class="tree-node" <%= isOpen ? 'open' : '' %>>
-                    <summary class="tree-summary">
-                        <span class="tree-icon">▶</span>
-                        <a href="/list?table=<%= currentTable %>&category=<%= node.category_alias %>" class="tree-link <%= isActive ? 'active' : '' %>" onclick="event.stopPropagation();">
+                function renderTree(node) { 
+                    var hasChildren = node.children && node.children.length > 0;
+                    var isActive = node.category_alias === currentCategory;
+                    var isOpen = hasActiveChild(node, currentCategory);
+                    
+                    if (hasChildren) { 
+                %>
+                    <details class="mb-1 group" <%= isOpen ? 'open' : '' %>>
+                        <summary class="cursor-pointer px-2 py-1.5 rounded transition-colors flex items-center hover:bg-gray-50 list-none [&::-webkit-details-marker]:hidden">
+                            <span class="inline-block w-4 text-[10px] text-gray-400 transition-transform group-open:rotate-90">▶</span>
+                            <a href="/list?table=<%= currentTable %>&category=<%= node.category_alias %>" class="flex-1 text-sm <%= isActive ? 'font-bold text-red-500' : 'text-gray-700 hover:text-blue-600' %>" onclick="event.stopPropagation();">
+                                <%= node.category_name %> (<%= node.total_count || 0 %>)
+                            </a>
+                        </summary>
+                        <div class="pl-4 border-l border-dashed border-gray-300 ml-2 mt-1">
+                            <% node.children.forEach(function(child) { renderTree(child); }); %>
+                        </div>
+                    </details>
+                <% } else { %>
+                    <div class="px-2 py-1.5 pl-6">
+                        <a href="/list?table=<%= currentTable %>&category=<%= node.category_alias %>" class="text-sm block <%= isActive ? 'font-bold text-red-500' : 'text-gray-700 hover:text-blue-600' %>">
                             <%= node.category_name %> (<%= node.total_count || 0 %>)
                         </a>
-                    </summary>
-                    <div class="tree-children">
-                        <% node.children.forEach(function(child) { renderTree(child); }); %>
                     </div>
-                </details>
-            <% } else { %>
-                <div class="tree-leaf">
-                    <a href="/list?table=<%= currentTable %>&category=<%= node.category_alias %>" class="tree-link <%= isActive ? 'active' : '' %>">
-                        <%= node.category_name %> (<%= node.total_count || 0 %>)
-                    </a>
-                </div>
-            <% } } %>
-            
-            <% categories.forEach(function(cat) { renderTree(cat); }); %>
+                <% } } %>
+                
+                <% categories.forEach(function(cat) { renderTree(cat); }); %>
+            </div>
         </div>
 
-        <div class="main-content">
+        <!-- Articles Area -->
+        <div class="flex-1 min-w-0">
             <% if (articles.length === 0) { %>
-                <div class="no-data">Không có bài viết nào trong danh mục này.</div>
+                <div class="bg-white p-12 rounded-xl text-center shadow-sm border border-gray-100">
+                    <div class="text-gray-400 text-5xl mb-4"><i class="fas fa-folder-open"></i></div>
+                    <h3 class="text-lg font-medium text-gray-900">Không có dữ liệu</h3>
+                    <p class="text-gray-500 mt-1">Không có bài viết nào trong danh mục này.</p>
+                </div>
             <% } else { %>
-                <% articles.forEach(function(article) { %>
-                    <div class="article-section">
-                        <div class="section-header">
-                            <div class="section-header-info">
-                                <h3 class="section-title"><%= article.title %></h3>
-                                <div class="section-meta">
-                                    <span><i class="fas fa-hashtag"></i> <%= article.id %></span>
-                                    <span><i class="fas fa-folder"></i> <%= article.category_name || 'Không có danh mục' %></span>
-                                    <span><i class="fas fa-clock"></i> <%= article.created_date %></span>
+                <div class="space-y-6">
+                    <% articles.forEach(function(article) { %>
+                        <div class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+                            <!-- Article Header -->
+                            <div class="bg-gray-50 p-4 border-b border-gray-100 flex flex-wrap justify-between items-center gap-4">
+                                <div class="flex-1">
+                                    <h3 class="text-lg font-semibold text-gray-800 mb-1"><%= article.title %></h3>
+                                    <div class="text-xs text-gray-500 flex flex-wrap gap-4">
+                                        <span><i class="fas fa-hashtag"></i> <%= article.id %></span>
+                                        <span><i class="fas fa-folder text-yellow-500"></i> <%= article.category_name || 'Không có danh mục' %></span>
+                                        <span><i class="fas fa-clock text-blue-400"></i> <%= article.created_date %></span>
+                                    </div>
+                                </div>
+                                <div class="flex gap-2">
+                                    <button type="button" class="px-3 py-1.5 bg-purple-600 hover:bg-purple-700 text-white rounded text-sm transition-colors" onclick="autoScanAllImages('<%= article.id %>')">
+                                        <i class="fas fa-robot"></i> Quét tất cả ảnh
+                                    </button>
+                                    <a href="<%= article.url %>" target="_blank" class="px-3 py-1.5 bg-blue-500 hover:bg-blue-600 text-white rounded text-sm transition-colors"><i class="fas fa-eye"></i> View</a>
+                                    <a href="<%= article.editUrl %>" target="_blank" class="px-3 py-1.5 bg-orange-500 hover:bg-orange-600 text-white rounded text-sm transition-colors"><i class="fas fa-edit"></i> Edit</a>
                                 </div>
                             </div>
-                            <div class="section-actions">
-                                <button type="button" class="btn-scan-all" onclick="autoScanAllImages('<%= article.id %>')">
-                                    <i class="fas fa-robot"></i> AI Quét tất cả
-                                </button>
-                                <a href="<%= article.url %>" target="_blank" class="btn-view"><i class="fas fa-eye"></i> View</a>
-                                <a href="<%= article.editUrl %>" target="_blank" class="btn-edit"><i class="fas fa-edit"></i> Edit</a>
-                            </div>
-                        </div>
-                        <div class="section-body" id="section-body-<%= article.id %>">
-                            <% if (!article.images || article.images.length === 0) { %>
-                                <div style="color: #95a5a6; font-style: italic;">Không tìm thấy ảnh nào trong bài viết.</div>
-                            <% } else { %>
-                                <div class="image-grid">
-                                    <% article.images.forEach(function(img, index) { %>
-                                        <div class="image-item <%= img.isError ? 'error' : '' %>" id="img-item-<%= article.id %>-<%= index %>">
-                                            <span class="image-type"><%= img.type === 'avatar' ? 'Ảnh đại diện' : 'Ảnh bài viết' %></span>
-                                            
-                                            <img src="<%= img.url %>" alt="Image" loading="lazy" onclick="openModal('<%= img.url %>')" onerror="this.src='https://placehold.co/300x200?text=Error'">
-                                            
-                                            <div class="action-row">
-                                                <div style="display: flex; align-items: center; gap: 8px; width: 100%; justify-content: center;">
-                                                    <label class="checkbox-container">
-                                                        <input type="checkbox" id="chk-<%= article.id %>-<%= index %>"
-                                                               <%= img.isError ? 'checked' : '' %> 
-                                                               onchange="toggleError('<%= article.id %>', '<%= img.url %>', this.checked, '<%= img.type %>', '<%= article.title.replace(/'/g, "\\'") %>', '<%= article.url %>', '<%= article.editUrl %>', 'img-item-<%= article.id %>-<%= index %>')">
-                                                        Lỗi
-                                                    </label>
-                                                    <i class="fas fa-eye eye-icon" onclick="openModal('<%= img.url %>')" title="Phóng to ảnh"></i>
+                            
+                            <!-- Article Body (Images) -->
+                            <div class="p-4" id="section-body-<%= article.id %>">
+                                <% if (!article.images || article.images.length === 0) { %>
+                                    <div class="text-gray-400 italic text-sm text-center py-4">Không tìm thấy ảnh nào trong bài viết.</div>
+                                <% } else { %>
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                                        <% article.images.forEach(function(img, index) { %>
+                                            <div class="border rounded-lg p-3 flex flex-col bg-white transition-colors <%= img.isError ? 'border-red-500 bg-red-50' : 'border-gray-200' %>" id="img-item-<%= article.id %>-<%= index %>">
+                                                <div class="text-center mb-2">
+                                                    <span class="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-gray-100 text-gray-500"><%= img.type === 'avatar' ? 'Ảnh đại diện' : 'Ảnh bài' %></span>
                                                 </div>
-                                                <button type="button" class="btn-scan-single" id="btn-scan-<%= article.id %>-<%= index %>" 
-                                                        onclick="return autoScanSingleImage('<%= article.id %>', '<%= img.url %>', '<%= img.type %>', '<%= article.title.replace(/'/g, "\\'") %>', '<%= article.url %>', '<%= article.editUrl %>', 'img-item-<%= article.id %>-<%= index %>', 'btn-scan-<%= article.id %>-<%= index %>', 'chk-<%= article.id %>-<%= index %>', 'ext-txt-<%= article.id %>-<%= index %>')">
-                                                    <i class="fas fa-robot"></i> AI Quét ảnh này
-                                                </button>
+                                                
+                                                <div class="w-full h-32 bg-gray-50 rounded mb-3 flex items-center justify-center overflow-hidden cursor-zoom-in group" onclick="openModal('<%= img.url %>')">
+                                                    <img src="<%= img.url %>" class="w-full h-full object-contain transition-transform group-hover:scale-105" loading="lazy" onerror="this.src='https://placehold.co/300x200?text=Error'">
+                                                </div>
+                                                
+                                                <div class="mt-auto flex flex-col gap-2">
+                                                    <div class="flex items-center justify-between px-1">
+                                                        <label class="flex items-center gap-2 cursor-pointer select-none font-medium text-sm text-gray-700">
+                                                            <input type="checkbox" id="chk-<%= article.id %>-<%= index %>" class="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                                                   <%= img.isError ? 'checked' : '' %> 
+                                                                   onchange="toggleError('<%= article.id %>', '<%= img.url %>', this.checked, '<%= img.type %>', '<%= article.title.replace(/'/g, "\\'") %>', '<%= article.url %>', '<%= article.editUrl %>', 'img-item-<%= article.id %>-<%= index %>')">
+                                                            Lỗi
+                                                        </label>
+                                                        <i class="fas fa-search-plus text-blue-500 hover:text-blue-700 cursor-pointer" onclick="openModal('<%= img.url %>')" title="Phóng to ảnh"></i>
+                                                    </div>
+                                                    
+                                                    <button type="button" class="w-full py-1.5 bg-purple-100 hover:bg-purple-200 text-purple-700 rounded text-xs font-medium transition-colors flex items-center justify-center gap-1" id="btn-scan-<%= article.id %>-<%= index %>" 
+                                                            onclick="return autoScanSingleImage('<%= article.id %>', '<%= img.url %>', '<%= img.type %>', '<%= article.title.replace(/'/g, "\\'") %>', '<%= article.url %>', '<%= article.editUrl %>', 'img-item-<%= article.id %>-<%= index %>', 'btn-scan-<%= article.id %>-<%= index %>', 'chk-<%= article.id %>-<%= index %>', 'ext-txt-<%= article.id %>-<%= index %>')">
+                                                        <i class="fas fa-robot"></i> AI Quét ảnh
+                                                    </button>
+                                                </div>
+                                                
+                                                <div class="mt-3">
+                                                    <div class="text-[10px] text-gray-600 bg-gray-50 p-2 rounded border border-dashed border-gray-300 max-h-24 overflow-y-auto break-words" id="ext-txt-<%= article.id %>-<%= index %>" style="<%= img.highlightedText ? '' : 'display: none;' %>">
+                                                        <% if (img.highlightedText) { %>
+                                                            <%- img.highlightedText %>
+                                                        <% } %>
+                                                    </div>
+                                                </div>
                                             </div>
-                                            <% if (img.highlightedText) { %>
-                                                <div class="extracted-text-box" id="ext-txt-<%= article.id %>-<%= index %>">
-                                                    <%- img.highlightedText %>
-                                                </div>
-                                            <% } else { %>
-                                                <div class="extracted-text-box" id="ext-txt-<%= article.id %>-<%= index %>" style="display: none;"></div>
-                                            <% } %>
-                                        </div>
-                                    <% }); %>
-                                </div>
-                            <% } %>
+                                        <% }); %>
+                                    </div>
+                                <% } %>
+                            </div>
                         </div>
-                    </div>
-                <% }); %>
+                    <% }); %>
+                </div>
             <% } %>
 
+            <!-- Pagination -->
             <% if (totalPages > 1) { %>
-                <div class="pagination-container">
-                    <div class="pagination-links">
-                        <a href="/list?page=1&table=<%= currentTable %><%= currentCategory ? '&category=' + currentCategory : '' %>" class="page-link" title="Trang đầu">«</a>
+                <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 mt-6 flex flex-wrap justify-between items-center gap-4">
+                    <div class="flex items-center gap-1">
+                        <a href="/list?page=1&table=<%= currentTable %><%= currentCategory ? '&category=' + currentCategory : '' %>" class="px-3 py-1.5 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm transition-colors" title="Trang đầu">«</a>
                         
                         <% if (currentPage > 1) { %>
-                            <a href="/list?page=<%= currentPage - 1 %>&table=<%= currentTable %><%= currentCategory ? '&category=' + currentCategory : '' %>" class="page-link">‹</a>
+                            <a href="/list?page=<%= currentPage - 1 %>&table=<%= currentTable %><%= currentCategory ? '&category=' + currentCategory : '' %>" class="px-3 py-1.5 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm transition-colors">‹</a>
                         <% } %>
                         
                         <% pages.forEach(function(p) { %>
-                            <a href="/list?page=<%= p %>&table=<%= currentTable %><%= currentCategory ? '&category=' + currentCategory : '' %>" class="page-link <%= p === currentPage ? 'active' : '' %>"><%= p %></a>
+                            <a href="/list?page=<%= p %>&table=<%= currentTable %><%= currentCategory ? '&category=' + currentCategory : '' %>" class="px-3 py-1.5 rounded text-sm transition-colors <%= p === currentPage ? 'bg-blue-500 text-white font-medium' : 'bg-gray-100 hover:bg-gray-200 text-gray-700' %>"><%= p %></a>
                         <% }); %>
                         
                         <% if (hasNextPage) { %>
-                            <a href="/list?page=<%= currentPage + 1 %>&table=<%= currentTable %><%= currentCategory ? '&category=' + currentCategory : '' %>" class="page-link">›</a>
+                            <a href="/list?page=<%= currentPage + 1 %>&table=<%= currentTable %><%= currentCategory ? '&category=' + currentCategory : '' %>" class="px-3 py-1.5 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm transition-colors">›</a>
                         <% } %>
                         
-                        <a href="/list?page=<%= totalPages %>&table=<%= currentTable %><%= currentCategory ? '&category=' + currentCategory : '' %>" class="page-link" title="Trang cuối">»</a>
-                        <span style="margin-left: 10px; color: #7f8c8d; font-size: 14px;">(Tổng: <%= totalPages %> trang)</span>
+                        <a href="/list?page=<%= totalPages %>&table=<%= currentTable %><%= currentCategory ? '&category=' + currentCategory : '' %>" class="px-3 py-1.5 rounded bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm transition-colors" title="Trang cuối">»</a>
+                        <span class="ml-2 text-xs text-gray-500">(Tổng: <%= totalPages %> trang)</span>
                     </div>
                     
-                    <div class="page-jump">
-                        <input type="number" id="jumpPageInput" min="1" max="<%= totalPages %>" placeholder="Trang" value="<%= currentPage %>">
-                        <button onclick="jumpToPage()">Go</button>
+                    <div class="flex items-center gap-2">
+                        <input type="number" id="jumpPageInput" min="1" max="<%= totalPages %>" placeholder="Trang" value="<%= currentPage %>" class="w-16 px-2 py-1.5 text-sm border border-gray-300 rounded text-center focus:ring-blue-500 focus:border-blue-500">
+                        <button onclick="jumpToPage()" class="px-3 py-1.5 bg-green-500 hover:bg-green-600 text-white rounded text-sm font-medium transition-colors">Go</button>
                     </div>
                 </div>
             <% } %>
         </div>
     </div>
+</div>
+
+<!-- Image Modal -->
+<div id="imageModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm pt-[60px] overflow-auto">
+  <span class="absolute top-4 right-8 text-white text-4xl font-bold cursor-pointer hover:text-gray-300 transition-colors" id="closeModal">&times;</span>
+  <img class="block max-w-[90%] max-h-[85vh] m-auto rounded-lg shadow-2xl animate-[zoom_0.3s_ease-out]" id="modalImg">
+</div>
+
+<!-- Batch Scan Panel -->
+<div class="fixed bottom-6 right-6 bg-white rounded-xl shadow-xl p-5 w-80 z-40 border-t-4 border-purple-600 flex flex-col gap-3" id="batchScanPanel">
+    <h3 class="text-sm font-bold text-gray-800 m-0">Tiến trình Quét tự động Toàn bộ DB</h3>
+    <div class="w-full bg-gray-100 rounded-full h-2.5 overflow-hidden">
+        <div class="bg-purple-600 h-2.5 rounded-full transition-all duration-300" id="batchProgressBar" style="width: 0%"></div>
+    </div>
+    <div class="text-xs text-gray-500 min-h-[18px]" id="batchStatus">Đang chờ: 0 / 0 bài viết (0%)</div>
+    <div class="text-xs text-orange-600 italic" id="batchSubStatus"></div>
+    <div class="flex gap-2 mt-1">
+        <button class="flex-1 py-1.5 bg-blue-500 hover:bg-blue-600 text-white rounded text-xs font-bold transition-colors" id="btnBatchStart" onclick="startBatchScan()">Bắt đầu</button>
+        <button class="flex-1 py-1.5 bg-red-500 hover:bg-red-600 text-white rounded text-xs font-bold transition-colors hidden" id="btnBatchPause" onclick="pauseBatchScan()">Tạm dừng</button>
+        <button class="flex-1 py-1.5 bg-gray-500 hover:bg-gray-600 text-white rounded text-xs font-bold transition-colors" id="btnBatchReset" onclick="resetBatchScan()">Reset</button>
+    </div>
+</div>
+
+<style>
+    @keyframes zoom {
+        from {transform:scale(0.95); opacity: 0;} 
+        to {transform:scale(1); opacity: 1;}
+    }
+</style>
+
+<script>
+    // Modal Logic
+    const modal = document.getElementById("imageModal");
+    const modalImg = document.getElementById("modalImg");
     
-    <!-- Image Modal -->
-    <div id="imageModal" class="modal">
-      <span class="close-modal" id="closeModal">&times;</span>
-      <img class="modal-content" id="modalImg">
-    </div>
-
-    <!-- Batch Scan Panel -->
-    <div class="batch-scan-panel" id="batchScanPanel">
-        <h3>Tiến trình Quét tự động Toàn bộ DB</h3>
-        <div class="progress-container">
-            <div class="progress-bar" id="batchProgressBar"></div>
-        </div>
-        <div class="status" id="batchStatus">Đang chờ: 0 / 0 bài viết (0%)</div>
-        <div class="status" id="batchSubStatus" style="color: #d35400; font-style: italic;"></div>
-        <div class="actions">
-            <button class="btn btn-start" id="btnBatchStart" onclick="startBatchScan()">Bắt đầu</button>
-            <button class="btn btn-pause" id="btnBatchPause" onclick="pauseBatchScan()" style="display: none;">Tạm dừng</button>
-            <button class="btn btn-reset" id="btnBatchReset" onclick="resetBatchScan()">Reset</button>
-        </div>
-    </div>
-
-    <script>
-        // Modal Logic
-        const modal = document.getElementById("imageModal");
-        const modalImg = document.getElementById("modalImg");
-        
-        function openModal(imgSrc) {
-            modal.style.display = "block";
-            modalImg.src = imgSrc;
-        }
-        
-        document.getElementById("closeModal").onclick = function() {
+    function openModal(imgSrc) {
+        modal.style.display = "block";
+        modalImg.src = imgSrc;
+        document.body.style.overflow = "hidden"; // Prevent background scrolling
+    }
+    
+    document.getElementById("closeModal").onclick = function() {
+        modal.style.display = "none";
+        document.body.style.overflow = "";
+    }
+    
+    modal.onclick = function(event) {
+        if (event.target === modal) {
             modal.style.display = "none";
+            document.body.style.overflow = "";
+        }
+    }
+    
+    function toggleError(articleId, imageUrl, isError, imageType, articleTitle, articleUrl, articleEditUrl, elementId) {
+        const table = document.getElementById('tableSelect').value;
+        
+        // Cập nhật UI ngay lập tức để user thấy phản hồi
+        const itemDiv = document.getElementById(elementId);
+        if (isError) {
+            itemDiv.classList.add('border-red-500', 'bg-red-50');
+            itemDiv.classList.remove('border-gray-200');
+        } else {
+            itemDiv.classList.remove('border-red-500', 'bg-red-50');
+            itemDiv.classList.add('border-gray-200');
         }
         
-        modal.onclick = function(event) {
-            if (event.target === modal) {
-                modal.style.display = "none";
-            }
-        }
-        
-        function toggleError(articleId, imageUrl, isError, imageType, articleTitle, articleUrl, articleEditUrl, elementId) {
-            const table = document.getElementById('tableSelect').value;
-            
-            // Cập nhật UI ngay lập tức để user thấy phản hồi
-            const itemDiv = document.getElementById(elementId);
-            if (isError) {
-                itemDiv.classList.add('error');
-            } else {
-                itemDiv.classList.remove('error');
-            }
-            
-            // Gọi API
-            fetch('/api/image-error/toggle', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({
-                    article_id: articleId,
-                    table_name: table,
-                    image_url: imageUrl,
-                    is_error: isError,
-                    image_type: imageType,
-                    article_title: articleTitle,
-                    article_url: articleUrl,
-                    article_edit_url: articleEditUrl
-                })
+        // Gọi API
+        fetch('/api/image-error/toggle', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                article_id: articleId,
+                table_name: table,
+                image_url: imageUrl,
+                is_error: isError,
+                image_type: imageType,
+                article_title: articleTitle,
+                article_url: articleUrl,
+                article_edit_url: articleEditUrl
             })
-            .then(response => response.json())
-            .then(data => {
-                if (!data.success) {
-                    console.error('Failed to toggle error:', data.message);
-                    alert('Lỗi khi lưu trạng thái ảnh. Vui lòng thử lại.');
-                    document.querySelector(`#${elementId} input[type="checkbox"]`).checked = !isError;
-                    if (!isError) itemDiv.classList.add('error');
-                    else itemDiv.classList.remove('error');
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                alert('Có lỗi xảy ra khi gọi API.');
-            });
-        }
-        
-        function autoScanSingleImage(articleId, imageUrl, imageType, articleTitle, articleUrl, articleEditUrl, elementId, btnId, chkId, extTxtId) {
-            const table = document.getElementById('tableSelect').value;
-            const btn = document.getElementById(btnId);
-            const originalBtnHtml = btn.innerHTML;
-            
-            // Loading state
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang phân tích...';
-            btn.disabled = true;
-            
-            return fetch('/api/image-error/auto-scan', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    article_id: articleId,
-                    table_name: table,
-                    image_url: imageUrl,
-                    image_type: imageType,
-                    article_title: articleTitle,
-                    article_url: articleUrl,
-                    article_edit_url: articleEditUrl
-                })
-            })
-            .then(response => response.json())
-            .then(data => {
-                btn.innerHTML = originalBtnHtml;
-                btn.disabled = false;
-                
-                if (data.success) {
-                    const chk = document.getElementById(chkId);
-                    const itemDiv = document.getElementById(elementId);
-                    
-                    chk.checked = data.is_error;
-                    if (data.is_error) {
-                        itemDiv.classList.add('error');
-                    } else {
-                        itemDiv.classList.remove('error');
-                    }
-                    
-                    const extTxtDiv = document.getElementById(extTxtId);
-                    if (extTxtDiv) {
-                        if (data.highlighted_text) {
-                            extTxtDiv.innerHTML = data.highlighted_text;
-                            extTxtDiv.style.display = 'block';
-                        } else {
-                            extTxtDiv.innerHTML = '(Không tìm thấy text)';
-                            extTxtDiv.style.display = 'block';
-                        }
-                    }
-                    
-                    // Xóa alert để không bị spam popup khi dùng nút "Quét tất cả"
-                    // const statusText = data.is_error ? 'Đã phát hiện từ khóa cấm trong ảnh!' : 'Ảnh an toàn, không chứa từ khóa cấm.';
-                    // alert(statusText);
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (!data.success) {
+                console.error('Failed to toggle error:', data.message);
+                alert('Lỗi khi lưu trạng thái ảnh. Vui lòng thử lại.');
+                document.querySelector(`#${elementId} input[type="checkbox"]`).checked = !isError;
+                if (!isError) {
+                    itemDiv.classList.add('border-red-500', 'bg-red-50');
+                    itemDiv.classList.remove('border-gray-200');
                 } else {
-                    alert('Lỗi khi quét: ' + data.message);
-                }
-            })
-            .catch(error => {
-                console.error('Error auto scan:', error);
-                btn.innerHTML = originalBtnHtml;
-                btn.disabled = false;
-                alert('Lỗi kết nối tới Server.');
-            });
-        }
-        
-        async function autoScanAllImages(articleId) {
-            const sectionBody = document.getElementById(`section-body-${articleId}`);
-            const scanButtons = sectionBody.querySelectorAll('.btn-scan-single');
-            
-            if (scanButtons.length === 0) {
-                alert('Không có ảnh nào để quét!');
-                return;
-            }
-            
-            // Trigger click on scan buttons sequentially to prevent OCR server overload
-            for (let i = 0; i < scanButtons.length; i++) {
-                const btn = scanButtons[i];
-                if (typeof btn.onclick === 'function') {
-                    await btn.onclick();
+                    itemDiv.classList.remove('border-red-500', 'bg-red-50');
+                    itemDiv.classList.add('border-gray-200');
                 }
             }
-        }
-
-        function jumpToPage() {
-            const page = document.getElementById('jumpPageInput').value;
-            if (page) {
-                const urlParams = new URLSearchParams(window.location.search);
-                urlParams.set('page', page);
-                window.location.search = urlParams.toString();
-            }
-        }
-        
-        // Handle Enter in jump input
-        document.getElementById('jumpPageInput')?.addEventListener('keyup', function(event) {
-            if (event.key === 'Enter') {
-                jumpToPage();
-            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Có lỗi xảy ra khi gọi API.');
         });
+    }
+    
+    function autoScanSingleImage(articleId, imageUrl, imageType, articleTitle, articleUrl, articleEditUrl, elementId, btnId, chkId, extTxtId) {
+        const table = document.getElementById('tableSelect').value;
+        const btn = document.getElementById(btnId);
+        const originalBtnHtml = btn.innerHTML;
         
-        // --- BATCH SCAN LOGIC ---
-        let isBatchScanning = false;
+        // Loading state
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang phân tích...';
+        btn.disabled = true;
         
-        async function startBatchScan() {
-            isBatchScanning = true;
-            document.getElementById('btnBatchStart').style.display = 'none';
-            document.getElementById('btnBatchPause').style.display = 'block';
+        return fetch('/api/image-error/auto-scan', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                article_id: articleId,
+                table_name: table,
+                image_url: imageUrl,
+                image_type: imageType,
+                article_title: articleTitle,
+                article_url: articleUrl,
+                article_edit_url: articleEditUrl
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            btn.innerHTML = originalBtnHtml;
+            btn.disabled = false;
             
-            await processBatchLoop();
+            if (data.success) {
+                const chk = document.getElementById(chkId);
+                const itemDiv = document.getElementById(elementId);
+                
+                chk.checked = data.is_error;
+                if (data.is_error) {
+                    itemDiv.classList.add('border-red-500', 'bg-red-50');
+                    itemDiv.classList.remove('border-gray-200');
+                } else {
+                    itemDiv.classList.remove('border-red-500', 'bg-red-50');
+                    itemDiv.classList.add('border-gray-200');
+                }
+                
+                const extTxtDiv = document.getElementById(extTxtId);
+                if (extTxtDiv) {
+                    if (data.highlighted_text) {
+                        extTxtDiv.innerHTML = data.highlighted_text;
+                        extTxtDiv.style.display = 'block';
+                    } else {
+                        extTxtDiv.innerHTML = '<span class="text-gray-400 italic">(Không tìm thấy text vi phạm)</span>';
+                        extTxtDiv.style.display = 'block';
+                    }
+                }
+            } else {
+                alert('Lỗi khi quét: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error auto scan:', error);
+            btn.innerHTML = originalBtnHtml;
+            btn.disabled = false;
+            alert('Lỗi kết nối tới Server.');
+        });
+    }
+    
+    async function autoScanAllImages(articleId) {
+        const sectionBody = document.getElementById(`section-body-${articleId}`);
+        const scanButtons = sectionBody.querySelectorAll('button[id^="btn-scan-"]');
+        
+        if (scanButtons.length === 0) {
+            alert('Không có ảnh nào để quét!');
+            return;
         }
         
-        function pauseBatchScan() {
-            isBatchScanning = false;
-            document.getElementById('btnBatchStart').style.display = 'block';
-            document.getElementById('btnBatchStart').innerText = 'Tiếp tục';
-            document.getElementById('btnBatchPause').style.display = 'none';
-            document.getElementById('batchStatus').innerText += ' (Đã tạm dừng)';
+        // Trigger click on scan buttons sequentially to prevent OCR server overload
+        for (let i = 0; i < scanButtons.length; i++) {
+            const btn = scanButtons[i];
+            if (typeof btn.onclick === 'function') {
+                await btn.onclick();
+            }
         }
-        
-        function resetBatchScan() {
-            if (isBatchScanning) pauseBatchScan();
-            const table = document.getElementById('tableSelect').value;
-            localStorage.removeItem(`batch_scan_offset_${table}`);
-            document.getElementById('btnBatchStart').innerText = 'Bắt đầu';
-            document.getElementById('batchStatus').innerText = 'Đang chờ: 0 / 0 bài viết (0%)';
-            document.getElementById('batchProgressBar').style.width = '0%';
-            document.getElementById('batchSubStatus').innerText = '';
-            document.getElementById('btnBatchStart').style.display = 'block';
-        }
+    }
 
-        async function processBatchLoop() {
-            const table = document.getElementById('tableSelect').value;
-            let offset = parseInt(localStorage.getItem(`batch_scan_offset_${table}`) || '0');
-            
-            while (isBatchScanning) {
-                try {
-                    document.getElementById('batchSubStatus').innerText = `Đang tải 10 bài viết tiếp theo từ vị trí ${offset}...`;
-                    const res = await fetch(`/api/image-error/batch-next?table=${table}&offset=${offset}`);
-                    const data = await res.json();
-                    
-                    if (!data.success) {
-                        alert('Lỗi lấy dữ liệu: ' + data.message);
-                        pauseBatchScan();
-                        break;
-                    }
-                    
-                    if (data.articles.length === 0) {
-                        document.getElementById('batchSubStatus').innerText = 'Hoàn thành quét toàn bộ!';
-                        document.getElementById('batchProgressBar').style.width = '100%';
-                        pauseBatchScan();
-                        document.getElementById('btnBatchStart').style.display = 'none'; // Done
-                        break;
-                    }
-                    
-                    for (let i = 0; i < data.articles.length; i++) {
-                        if (!isBatchScanning) break;
-                        const article = data.articles[i];
-                        
-                        // Update progress bar per article
-                        const percent = Math.min(100, Math.round(((offset + i) / data.totalCount) * 100));
-                        document.getElementById('batchStatus').innerText = `Đã quét: ${offset + i} / ${data.totalCount} bài viết (${percent}%)`;
-                        document.getElementById('batchProgressBar').style.width = `${percent}%`;
-                        
-                        if (article.images && article.images.length > 0) {
-                            for (let j = 0; j < article.images.length; j++) {
-                                if (!isBatchScanning) break;
-                                const img = article.images[j];
-                                document.getElementById('batchSubStatus').innerText = `[Bài ID: ${article.id}] Đang quét ảnh ${j+1}/${article.images.length}...`;
-                                
-                                // Call Python OCR for this image using existing API endpoint
-                                try {
-                                    // Notice: we don't need to update UI for these images since they might not be on the current page,
-                                    // we just let the API run in the background and save to DB
-                                    await fetch('/api/image-error/auto-scan', {
-                                        method: 'POST',
-                                        headers: { 'Content-Type': 'application/json' },
-                                        body: JSON.stringify({
-                                            article_id: article.id,
-                                            table_name: table,
-                                            image_url: img.url,
-                                            image_type: img.type,
-                                            article_title: article.title,
-                                            article_url: article.url,
-                                            article_edit_url: article.editUrl
-                                        })
-                                    });
-                                } catch (err) {
-                                    console.error('Error scanning image in batch:', err);
-                                    // Ignore error and continue
-                                }
-                            }
-                        }
-                    }
-                    
-                    if (!isBatchScanning) break;
-                    
-                    // Batch complete, increment offset and save to local storage
-                    offset += data.articles.length;
-                    localStorage.setItem(`batch_scan_offset_${table}`, offset.toString());
-                    
-                } catch (err) {
-                    console.error('Lỗi batch loop:', err);
+    function jumpToPage() {
+        const page = document.getElementById('jumpPageInput').value;
+        if (page) {
+            const urlParams = new URLSearchParams(window.location.search);
+            urlParams.set('page', page);
+            window.location.search = urlParams.toString();
+        }
+    }
+    
+    // Handle Enter in jump input
+    document.getElementById('jumpPageInput')?.addEventListener('keyup', function(event) {
+        if (event.key === 'Enter') {
+            jumpToPage();
+        }
+    });
+    
+    // --- BATCH SCAN LOGIC ---
+    let isBatchScanning = false;
+    
+    async function startBatchScan() {
+        isBatchScanning = true;
+        document.getElementById('btnBatchStart').style.display = 'none';
+        document.getElementById('btnBatchPause').style.display = 'block';
+        
+        await processBatchLoop();
+    }
+    
+    function pauseBatchScan() {
+        isBatchScanning = false;
+        document.getElementById('btnBatchStart').style.display = 'block';
+        document.getElementById('btnBatchStart').innerText = 'Tiếp tục';
+        document.getElementById('btnBatchPause').style.display = 'none';
+        document.getElementById('batchStatus').innerText += ' (Đã tạm dừng)';
+    }
+    
+    function resetBatchScan() {
+        if (isBatchScanning) pauseBatchScan();
+        const table = document.getElementById('tableSelect').value;
+        localStorage.removeItem(`batch_scan_offset_${table}`);
+        document.getElementById('btnBatchStart').innerText = 'Bắt đầu';
+        document.getElementById('batchStatus').innerText = 'Đang chờ: 0 / 0 bài viết (0%)';
+        document.getElementById('batchProgressBar').style.width = '0%';
+        document.getElementById('batchSubStatus').innerText = '';
+        document.getElementById('btnBatchStart').style.display = 'block';
+    }
+
+    async function processBatchLoop() {
+        const table = document.getElementById('tableSelect').value;
+        let offset = parseInt(localStorage.getItem(`batch_scan_offset_${table}`) || '0');
+        
+        while (isBatchScanning) {
+            try {
+                document.getElementById('batchSubStatus').innerText = `Đang tải 10 bài viết tiếp theo từ vị trí ${offset}...`;
+                const res = await fetch(`/api/image-error/batch-next?table=${table}&offset=${offset}`);
+                const data = await res.json();
+                
+                if (!data.success) {
+                    alert('Lỗi lấy dữ liệu: ' + data.message);
                     pauseBatchScan();
                     break;
                 }
+                
+                if (data.articles.length === 0) {
+                    document.getElementById('batchSubStatus').innerText = 'Hoàn thành quét toàn bộ!';
+                    document.getElementById('batchProgressBar').style.width = '100%';
+                    pauseBatchScan();
+                    document.getElementById('btnBatchStart').style.display = 'none'; // Done
+                    break;
+                }
+                
+                for (let i = 0; i < data.articles.length; i++) {
+                    if (!isBatchScanning) break;
+                    const article = data.articles[i];
+                    
+                    // Update progress bar per article
+                    const percent = Math.min(100, Math.round(((offset + i) / data.totalCount) * 100));
+                    document.getElementById('batchStatus').innerText = `Đã quét: ${offset + i} / ${data.totalCount} bài viết (${percent}%)`;
+                    document.getElementById('batchProgressBar').style.width = `${percent}%`;
+                    
+                    if (article.images && article.images.length > 0) {
+                        for (let j = 0; j < article.images.length; j++) {
+                            if (!isBatchScanning) break;
+                            const img = article.images[j];
+                            document.getElementById('batchSubStatus').innerText = `[Bài ID: ${article.id}] Đang quét ảnh ${j+1}/${article.images.length}...`;
+                            
+                            // Call Python OCR for this image using existing API endpoint
+                            try {
+                                await fetch('/api/image-error/auto-scan', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                        article_id: article.id,
+                                        table_name: table,
+                                        image_url: img.url,
+                                        image_type: img.type,
+                                        article_title: article.title,
+                                        article_url: article.url,
+                                        article_edit_url: article.editUrl
+                                    })
+                                });
+                            } catch (err) {
+                                console.error('Error scanning image in batch:', err);
+                                // Ignore error and continue
+                            }
+                        }
+                    }
+                }
+                
+                if (!isBatchScanning) break;
+                
+                // Batch complete, increment offset and save to local storage
+                offset += data.articles.length;
+                localStorage.setItem(`batch_scan_offset_${table}`, offset.toString());
+                
+            } catch (err) {
+                console.error('Lỗi batch loop:', err);
+                pauseBatchScan();
+                break;
             }
         }
-        
-        // Init UI on load
-        window.addEventListener('DOMContentLoaded', () => {
-            const table = document.getElementById('tableSelect').value;
-            const savedOffset = localStorage.getItem(`batch_scan_offset_${table}`);
-            if (savedOffset) {
-                document.getElementById('btnBatchStart').innerText = 'Tiếp tục';
-                document.getElementById('batchStatus').innerText = `Có tiến trình dở dang ở vị trí: ${savedOffset}`;
-            }
-        });
-    </script>
-</body>
-</html>
+    }
+    
+    // Init UI on load
+    window.addEventListener('DOMContentLoaded', () => {
+        const table = document.getElementById('tableSelect').value;
+        const savedOffset = localStorage.getItem(`batch_scan_offset_${table}`);
+        if (savedOffset) {
+            document.getElementById('btnBatchStart').innerText = 'Tiếp tục';
+            document.getElementById('batchStatus').innerText = `Có tiến trình dở dang ở vị trí: ${savedOffset}`;
+        }
+    });
+</script>
