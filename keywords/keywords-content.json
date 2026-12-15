@@ -1,60 +1,15 @@
 {
   "group1": [
-    "Nhất",
-    "Duy nhất",
-    "Tốt nhất",
-    "Số một",
-    "Số 1",
-    "Top 1",
-    "No.1"
+    "trong bán kính 10km",
+    "bán kính 10km",
+    "miễn phí tận nơi",
+    "tận nơi trong bán kính",
+    "dưới 5km",
+    "nhận/trả máy miễn phí",
+    "trả máy miễn phí",
+    "10km"
   ],
-  "group2a": [
-    "Sản phẩm được ưa chuộng hàng đầu",
-    "Dịch vụ vượt trội nhất",
-    "Giá tốt nhất"
-  ],
-  "group2b": [
-    "Hàng đầu",
-    "Dẫn đầu",
-    "Đứng đầu",
-    "Vượt trội",
-    "Đẳng cấp",
-    "Đỉnh cao",
-    "Vô địch",
-    "Không đối thủ",
-    "Độc quyền",
-    "Chưa từng có",
-    "Có một không hai"
-  ],
-  "whitelist": [
-    "gần nhất",
-    "mới nhất",
-    "sớm nhất",
-    "muộn nhất",
-    "ít nhất",
-    "nhiều nhất",
-    "nhỏ nhất",
-    "chi tiết nhất",
-    "đầy đủ nhất",
-    "chính xác nhất",
-    "hàng đầu",
-    "thống nhất",
-    "phù hợp nhất",
-    "hợp nhất",
-    "gần đây nhất",
-    "ĐƠN GIẢN NHẤT",
-    "nhất quán",
-    "nhất định",
-    "năm nhất",
-    "lần thứ nhất",
-    "phổ biến nhất",
-    "quan trọng nhất",
-    "ƯU ĐÃI DUY NHẤT",
-    "DUY NHẤT NGÀY",
-    "ứng dụng duy nhất",
-    "tốt nhất để",
-    "tốt nhất là",
-    "VÔ ĐỊCH",
-    "mạnh mẽ nhất"
-  ]
+  "group2a": [],
+  "group2b": [],
+  "whitelist": []
 }

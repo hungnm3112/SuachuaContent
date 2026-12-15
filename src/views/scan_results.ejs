@@ -129,7 +129,7 @@
                 <thead class="text-xs text-gray-700 uppercase bg-gray-50 border-b border-gray-200">
                     <tr>
                         <th scope="col" class="px-4 py-3 w-[80px]">ID</th>
-                        <th scope="col" class="px-4 py-3 w-[100px]">Hình ảnh</th>
+                        <th scope="col" class="px-4 py-3 w-[480px] min-w-[480px]">Hình ảnh</th>
                         <th scope="col" class="px-4 py-3 w-[250px]">Bài viết / Link</th>
                         <th scope="col" class="px-4 py-3 w-full min-w-[400px]">Kết quả / Lỗi</th>
                         <th scope="col" class="px-4 py-3 w-[100px]">Ngày đăng</th>
@@ -145,11 +145,11 @@
                                     <span class="bg-blue-50 text-blue-700 px-2 py-1 rounded">#<%= row.article_id %>
                                     </span>
                                 </td>
-                                <td class="px-4 py-3 w-[100px]">
+                                <td class="px-4 py-3 w-[480px] min-w-[480px]">
                                     <img src="<%= row.image_url %>"
-                                        class="w-24 h-auto rounded border border-gray-200 cursor-zoom-in hover:shadow-md transition-shadow object-contain bg-gray-50"
+                                        class="w-[480px] min-w-[480px] h-auto rounded border border-gray-200 cursor-zoom-in hover:shadow-md transition-shadow object-contain bg-gray-50"
                                         onclick="openModal('<%= row.image_url %>')"
-                                        onerror="this.src='https://placehold.co/100x70?text=Error'">
+                                        onerror="this.src='https://placehold.co/480x300?text=Error'">
                                 </td>
                                 <td class="px-4 py-3 w-[250px] min-w-[250px] max-w-[250px]">
                                     <a href="<%= row.articleUrl %>" target="_blank"
@@ -162,13 +162,13 @@
                                     </a>
                                 </td>
                                 <td class="px-4 py-3 w-full">
-                                    <div class="text-xs p-2 rounded max-h-32 overflow-y-auto w-full min-w-[400px] whitespace-pre-wrap break-words border result-box <%= row.status === 'error' ? 'bg-orange-50 border-orange-200 text-orange-800' : 'bg-gray-50 border-gray-200 text-gray-600 border-dashed' %>"
+                                    <div class="text-xs p-2 rounded max-h-32 overflow-y-auto w-full min-w-[400px] break-words border result-box <%= row.status === 'error' ? 'bg-orange-50 border-orange-200 text-orange-800' : 'bg-gray-50 border-gray-200 text-gray-600 border-dashed' %>"
                                         id="res-<%= row.id %>">
                                         <% if (row.status==='success' ) { %>
-                                            <%- row.displayHtml || '<i class="text-gray-400">(Không có chữ)</i>' %>
+                                            <%- row.displayHtml ? row.displayHtml.replace(/<br\s*\/?>/gi, ' ').replace(/\n/g, ' ') : '<i class="text-gray-400">(Không có chữ)</i>' %>
                                                 <% } else { %>
                                                     <i class="fas fa-exclamation-triangle mr-1"></i>
-                                                    <%= row.error_message || 'Lỗi không xác định' %>
+                                                    <%= (row.error_message || 'Lỗi không xác định').replace(/\n/g, ' ') %>
                                                         <% } %>
                                     </div>
                                 </td>

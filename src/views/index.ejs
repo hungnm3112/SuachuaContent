@@ -1,183 +1,1192 @@
 <div class="p-6">
     <!-- Header/Toolbar -->
-    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4 bg-white p-5 rounded-xl shadow-sm border border-gray-100">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 bg-white p-5 rounded-xl shadow-sm border border-gray-100">
         <div>
             <h1 class="text-2xl font-bold text-gray-800 flex items-center gap-2">
                 Content Checker
             </h1>
-            <p class="text-sm text-gray-500 mt-1">Tìm kiếm các bài viết chứa từ khóa bị cấm</p>
+            <p class="text-sm text-gray-500 mt-1">Quét cuốn chiếu Real-time các bài viết chứa từ khóa bị cấm (hỗ trợ cả văn bản mã hóa HTML)</p>
         </div>
-        
+
         <div class="flex flex-wrap gap-2">
-            <a href="/?table=<%= currentTable %>&keywordSet=<%= currentKeywordSet %>" class="px-4 py-2 bg-red-50 text-red-600 hover:bg-red-100 rounded-lg text-sm font-medium transition-colors border border-red-200">
-                <i class="fas fa-sync-alt mr-1"></i> Reset Filter
-            </a>
-            <a href="/export?table=<%= currentTable %>&keywordSet=<%= currentKeywordSet %>" target="_blank" class="px-4 py-2 bg-green-50 text-green-600 hover:bg-green-100 rounded-lg text-sm font-medium transition-colors border border-green-200">
+            <button type="button" onclick="openKeywordsModal()" class="px-4 py-2 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg text-sm font-medium transition-colors border border-indigo-200">
+                <i class="fas fa-list-ul mr-1"></i> Bộ từ khóa & Whitelist
+            </button>
+            <button type="button" onclick="restartScanFromBeginning()" class="px-4 py-2 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-lg text-sm font-medium transition-colors border border-blue-200">
+                <i class="fas fa-sync-alt mr-1"></i> Quét lại từ đầu
+            </button>
+            <a id="exportExcelLink" href="/export?table=<%= currentTable %>&keywordSet=<%= currentKeywordSet %>" target="_blank" class="px-4 py-2 bg-green-50 text-green-600 hover:bg-green-100 rounded-lg text-sm font-medium transition-colors border border-green-200">
                 <i class="fas fa-file-excel mr-1"></i> Xuất Excel
             </a>
         </div>
     </div>
 
-    <!-- Filters & Stats -->
+    <!-- Filters, Progress & Live Stats -->
     <div class="bg-white p-5 rounded-xl shadow-sm border border-gray-100 mb-6">
         <div class="flex flex-col lg:flex-row justify-between gap-6">
-            <form id="tableForm" method="GET" action="/" class="flex flex-wrap gap-4 items-end">
-                <div>
-                    <label for="tableSelect" class="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">Bảng kiểm tra</label>
-                    <select id="tableSelect" name="table" onchange="document.getElementById('tableForm').submit()" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5">
-                        <option value="fs_news" <%= currentTable === 'fs_news' ? 'selected' : '' %>>Tin tức (fs_news)</option>
-                        <option value="fs_contents" <%= currentTable === 'fs_contents' ? 'selected' : '' %>>Nội dung tĩnh (fs_contents)</option>
-                    </select>
-                </div>
-                
-                <div>
-                    <label for="keywordSet" class="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">Bộ từ khóa</label>
-                    <select id="keywordSet" name="keywordSet" onchange="document.getElementById('tableForm').submit()" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5">
-                        <option value="1" <%= currentKeywordSet === '1' ? 'selected' : '' %>>Bộ từ khóa gốc (Nhất, Hàng Đầu)</option>
-                        <option value="2" <%= currentKeywordSet === '2' ? 'selected' : '' %>>Bộ từ khóa địa chỉ (JSON)</option>
-                    </select>
-                </div>
-            </form>
+            <!-- Left: Filters + Live Scan Progress -->
+            <div class="flex-1 flex flex-col justify-between gap-4">
+                <div class="flex flex-wrap gap-4 items-end">
+                    <div>
+                        <label for="tableSelect" class="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">Bảng kiểm tra</label>
+                        <select id="tableSelect" name="table" onchange="onFilterChange()" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5">
+                            <option value="fs_news" <%= currentTable === 'fs_news' ? 'selected' : '' %>>Tin tức (fs_news)</option>
+                            <option value="fs_contents" <%= currentTable === 'fs_contents' ? 'selected' : '' %>>Nội dung tĩnh (fs_contents)</option>
+                        </select>
+                    </div>
 
-            <div class="flex-1 max-w-xl bg-gray-50 rounded-lg p-4 border border-gray-200">
-                <div class="flex flex-col gap-2">
+                    <div>
+                        <label for="keywordSet" class="block text-xs font-medium text-gray-500 mb-1 uppercase tracking-wider">Bộ từ khóa</label>
+                        <select id="keywordSet" name="keywordSet" onchange="onFilterChange()" class="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5">
+                            <option value="1" <%= currentKeywordSet === '1' ? 'selected' : '' %>>Bộ từ khóa gốc (Nhất, Hàng Đầu)</option>
+                            <option value="2" <%= currentKeywordSet === '2' ? 'selected' : '' %>>Bộ từ khóa địa chỉ (JSON)</option>
+                        </select>
+                    </div>
+
+                    <div class="flex gap-2">
+                        <button type="button" id="btnPause" onclick="pauseScan()" class="hidden px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-sm font-medium transition-colors shadow-sm">
+                            <i class="fas fa-pause mr-1"></i> Tạm dừng
+                        </button>
+                        <button type="button" id="btnResume" onclick="resumeScan()" class="hidden px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors shadow-sm">
+                            <i class="fas fa-play mr-1"></i> Tiếp tục quét
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Progress Box -->
+                <div id="progressPanel" class="bg-blue-50/60 border border-blue-100 rounded-lg p-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div id="scanStatusText" class="text-sm font-semibold text-blue-800 flex items-center gap-2">
+                            <i class="fas fa-circle-notch fa-spin text-blue-600"></i>
+                            <span>Đang khởi tạo kết nối quét dữ liệu...</span>
+                        </div>
+                        <span id="scanElapsedText" class="text-xs font-medium text-gray-500">0.0s</span>
+                    </div>
+
+                    <div class="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
+                        <div id="scanProgressBar" class="bg-blue-600 h-3 rounded-full transition-all duration-200" style="width: 0%"></div>
+                    </div>
+
+                    <div id="scanCurrentArticle" class="text-xs text-gray-500 mt-2 truncate">
+                        Đang chuẩn bị danh sách bài viết...
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right: Live Error Counters -->
+            <div class="w-full lg:w-[440px] flex-shrink-0 bg-gray-50 rounded-lg p-4 border border-gray-200 flex flex-col justify-between">
+                <div class="flex flex-col gap-2.5">
                     <div class="flex items-center justify-between text-sm">
-                        <span class="text-gray-600">Tổng số bài còn lỗi:</span>
-                        <strong id="stat-articles" class="text-gray-900"><i class="fas fa-spinner fa-spin text-gray-400"></i> Đang phân tích...</strong>
+                        <span class="text-gray-600 font-medium">Tổng số bài phát hiện lỗi:</span>
+                        <strong id="stat-articles" class="text-lg font-bold text-gray-900">0</strong>
                     </div>
                     <div class="flex items-center justify-between text-sm">
-                        <span class="text-red-500">Số ngữ cảnh cần sửa:</span>
-                        <strong id="stat-contexts" class="text-red-600"><i class="fas fa-spinner fa-spin"></i></strong>
+                        <span class="text-red-500 font-medium">Số ngữ cảnh cần sửa:</span>
+                        <strong id="stat-contexts" class="text-lg font-bold text-red-600">0</strong>
                     </div>
-                    <div class="mt-2 text-xs text-gray-500 max-h-20 overflow-y-auto bg-white p-2 border border-gray-200 rounded">
-                        <strong>Danh sách ID lỗi:</strong> <span id="stat-ids">Đang thống kê...</span>
+                    <div class="mt-1">
+                        <div class="flex items-center justify-between mb-1">
+                            <strong class="text-xs text-gray-600">Danh sách ID lỗi:</strong>
+                            <button type="button" id="btnCopyIds" onclick="copyErrorIds()" class="hidden text-xs text-blue-600 hover:text-blue-800 font-medium">
+                                <i class="far fa-copy mr-1"></i> Copy ID
+                            </button>
+                        </div>
+                        <div class="text-xs text-gray-600 max-h-20 overflow-y-auto bg-white p-2 border border-gray-200 rounded break-words" id="stat-ids">
+                            Chưa phát hiện bài lỗi nào.
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Article List -->
-    <% if (articles.length === 0) { %>
-        <div class="bg-white p-12 rounded-xl text-center shadow-sm border border-gray-100">
-            <div class="text-green-500 text-5xl mb-4"><i class="fas fa-check-circle"></i></div>
-            <h3 class="text-lg font-medium text-gray-900">Không tìm thấy vi phạm</h3>
-            <p class="text-gray-500 mt-1">Tuyệt vời! Không có bài viết nào vi phạm với bộ lọc hiện tại.</p>
+    <!-- Error Alert Banner (if DB / network error occurs) -->
+    <div id="errorAlert" class="hidden bg-red-50 border border-red-200 text-red-700 px-5 py-4 rounded-xl mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+            <i class="fas fa-exclamation-triangle text-red-500 text-xl"></i>
+            <div>
+                <div class="font-bold text-sm">Gián đoạn khi quét Database</div>
+                <div id="errorAlertMsg" class="text-xs mt-0.5"></div>
+            </div>
         </div>
-    <% } else { %>
-        <div class="space-y-4">
-            <% articles.forEach(function(article) { %>
-                <div class="bg-white rounded-xl p-5 shadow-sm border-l-4 border-l-red-500 border-t border-b border-r border-gray-100 hover:shadow-md transition-shadow">
-                    <div class="flex flex-col md:flex-row justify-between items-start gap-4">
-                        <div class="flex-1">
-                            <h3 class="text-lg font-semibold text-gray-900 leading-tight">
-                                <span class="inline-block px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded mr-2 mb-1">#<%= article.id %></span> 
-                                <a href="<%= article.url %>" target="_blank" class="hover:text-blue-600 transition-colors">
-                                    <%- article.title_html %>
-                                </a>
-                            </h3>
-                            <div class="text-xs text-gray-400 mt-2 flex items-center gap-4">
-                                <span><i class="far fa-calendar-alt mr-1"></i> <%= article.created_date %></span>
-                            </div>
-                        </div>
-                        
-                        <div class="flex gap-2 flex-shrink-0">
-                            <a href="<%= article.url %>" target="_blank" class="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded text-sm font-medium transition-colors">
-                                <i class="fas fa-eye mr-1"></i> View
-                            </a>
-                            <a href="https://suachualaptop24h.com/admin_suachualaptop3fwA/index.php?module=<%= currentTable === 'fs_contents' ? 'contents' : 'news' %>&view=<%= currentTable === 'fs_contents' ? 'contents' : 'news' %>&task=edit&id=<%= article.id %>&page=1" target="_blank" class="px-3 py-1.5 bg-orange-100 hover:bg-orange-200 text-orange-700 rounded text-sm font-medium transition-colors">
-                                <i class="fas fa-edit mr-1"></i> Edit
-                            </a>
-                        </div>
-                    </div>
-                    
-                    <div class="mt-4 pt-4 border-t border-gray-100 space-y-4">
-                        <% if (article.summary_snippets && article.summary_snippets.length > 0) { %>
-                            <div>
-                                <strong class="text-sm text-gray-700 flex items-center gap-1.5 mb-2">
-                                    <i class="fas fa-align-left text-gray-400"></i> Lỗi trong Mô tả (Summary):
-                                </strong>
-                                <ul class="list-disc pl-5 text-sm text-gray-600 space-y-1">
-                                <% article.summary_snippets.forEach(snippet => { %>
-                                    <li>
-                                        <a href="<%= article.url %>#:~:text=<%= snippet.fragment %>" target="_blank" class="hover:text-blue-600 border-b border-dashed border-gray-300 pb-0.5" title="Click để xem chính xác vị trí vi phạm">
-                                            <%- snippet.html.replace(/class="highlight"/g, 'class="bg-yellow-200 text-red-600 font-bold px-1 rounded"') %>
-                                        </a>
-                                    </li>
-                                <% }); %>
-                                </ul>
-                            </div>
-                        <% } %>
-                        
-                        <% if (article.content_snippets && article.content_snippets.length > 0) { %>
-                            <div>
-                                <strong class="text-sm text-gray-700 flex items-center gap-1.5 mb-2">
-                                    <i class="fas fa-file-alt text-gray-400"></i> Lỗi trong Nội dung (Content):
-                                </strong>
-                                <ul class="list-disc pl-5 text-sm text-gray-600 space-y-1">
-                                <% article.content_snippets.forEach(snippet => { %>
-                                    <li>
-                                        <a href="<%= article.url %>#:~:text=<%= snippet.fragment %>" target="_blank" class="hover:text-blue-600 border-b border-dashed border-gray-300 pb-0.5" title="Click để xem chính xác vị trí vi phạm">
-                                            <%- snippet.html.replace(/class="highlight"/g, 'class="bg-yellow-200 text-red-600 font-bold px-1 rounded"') %>
-                                        </a>
-                                    </li>
-                                <% }); %>
-                                </ul>
-                            </div>
-                        <% } %>
-                    </div>
-                </div>
-            <% }); %>
-        </div>
-    <% } %>
+        <button type="button" onclick="resumeScan()" class="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-xs font-semibold transition-colors">
+            <i class="fas fa-redo mr-1"></i> Thử tiếp tục quét
+        </button>
+    </div>
 
-    <!-- Pagination -->
-    <% if (currentPage > 1 || hasNextPage) { %>
-        <div class="flex justify-center items-center gap-4 mt-8 mb-4">
-            <% if (currentPage > 1) { %>
-                <a href="/?page=<%= currentPage - 1 %>&table=<%= currentTable %>&keywordSet=<%= currentKeywordSet %>" class="px-4 py-2 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">« Trang trước</a>
-            <% } else { %>
-                <span class="px-4 py-2 bg-gray-100 border border-gray-200 rounded-lg text-sm font-medium text-gray-400 cursor-not-allowed">« Trang trước</span>
-            <% } %>
-            
-            <span class="text-sm font-semibold text-gray-700">Trang <%= currentPage %> <%= hasNextPage ? '...' : '' %></span>
-            
-            <% if (hasNextPage) { %>
-                <a href="/?page=<%= currentPage + 1 %>&table=<%= currentTable %>&keywordSet=<%= currentKeywordSet %>" class="px-4 py-2 bg-white border border-gray-200 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">Trang tiếp »</a>
-            <% } else { %>
-                <span class="px-4 py-2 bg-gray-100 border border-gray-200 rounded-lg text-sm font-medium text-gray-400 cursor-not-allowed">Trang tiếp »</span>
-            <% } %>
+    <!-- Empty / Clean Result Notice (shown only when scan finishes with 0 errors) -->
+    <div id="emptyState" class="hidden bg-white p-12 rounded-xl text-center shadow-sm border border-gray-100">
+        <div class="text-green-500 text-5xl mb-4"><i class="fas fa-check-circle"></i></div>
+        <h3 class="text-lg font-semibold text-gray-900">Không tìm thấy vi phạm</h3>
+        <p id="emptyStateDesc" class="text-gray-500 mt-1">Tuyệt vời! Đã quét toàn bộ dữ liệu và không có bài viết nào vi phạm bộ từ khóa hiện tại.</p>
+    </div>
+
+    <!-- Streamed Error Articles List -->
+    <div id="articlesList" class="space-y-4"></div>
+
+    <!-- Load More Deferred DOM Cards (protects browser when >150 error articles) -->
+    <div id="loadMoreWrap" class="hidden mt-6 text-center bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
+        <p id="loadMoreInfo" class="text-xs text-gray-500 mb-3"></p>
+        <div class="flex justify-center gap-3">
+            <button type="button" onclick="renderQueuedArticles(150)" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors">
+                <i class="fas fa-angle-down mr-1"></i> Hiển thị thêm 150 bài lỗi
+            </button>
+            <button type="button" onclick="renderQueuedArticles(Infinity)" class="px-5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-medium transition-colors">
+                Hiển thị tất cả
+            </button>
         </div>
-    <% } %>
+    </div>
+</div>
+
+<!-- Floating Action Button for Keywords & Whitelist (same as Image Scan) -->
+<button
+    type="button"
+    onclick="openKeywordsModal()"
+    class="fixed bottom-8 right-8 w-14 h-14 bg-blue-500 hover:bg-blue-600 text-white rounded-full flex items-center justify-center text-2xl shadow-lg hover:scale-110 transition-all duration-200 z-40 focus:outline-none focus:ring-4 focus:ring-blue-300"
+    id="fabKeywords"
+    title="Bộ tổng hợp từ khóa & Whitelist">
+    <i class="fas fa-list-ul"></i>
+</button>
+
+<!-- Keywords & Whitelist Modal -->
+<div id="keywordsModal"
+    class="fixed inset-0 z-50 hidden bg-black/50 backdrop-blur-sm overflow-y-auto flex items-center justify-center p-4 sm:p-6">
+    <div class="bg-white rounded-xl shadow-2xl w-full max-w-6xl max-h-[90vh] flex flex-col relative">
+        <!-- Modal Header + Tabs -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-5 border-b border-gray-200">
+            <div class="flex flex-wrap items-center gap-4">
+                <h2 class="text-xl font-bold text-gray-800 m-0">
+                    <i class="fas fa-cog text-blue-500 mr-2"></i> Bộ tổng hợp Từ khóa & Whitelist
+                </h2>
+                <div class="inline-flex rounded-lg bg-gray-100 p-1">
+                    <button type="button" id="tabBtnSet1" onclick="switchModalTab('1')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors bg-white text-blue-700 shadow-sm">
+                        Bộ từ khóa gốc (Nhất, Hàng Đầu)
+                    </button>
+                    <button type="button" id="tabBtnSet2" onclick="switchModalTab('2')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors text-gray-600 hover:text-gray-900">
+                        Bộ từ khóa địa chỉ (JSON)
+                    </button>
+                </div>
+            </div>
+            <button type="button" class="text-gray-400 hover:text-gray-600 transition-colors self-end sm:self-auto" onclick="closeKeywordsModalFn()">
+                <i class="fas fa-times text-2xl"></i>
+            </button>
+        </div>
+
+        <!-- TAB 1: Content Keywords (group1, group2a, group2b + whitelist) -->
+        <div id="modalTab1" class="p-5 overflow-y-auto flex-1 flex flex-col lg:flex-row gap-6">
+            <!-- Left: Blacklist -->
+            <div class="flex-1 flex flex-col bg-red-50/30 border border-red-100 rounded-xl p-5 overflow-y-auto">
+                <h3 class="text-lg font-bold text-gray-800 border-b-2 border-red-500 pb-2 mb-4 flex items-center gap-2">
+                    <i class="fas fa-ban text-red-500"></i> Từ khóa cấm (Blacklist)
+                </h3>
+
+                <!-- Group 1 -->
+                <div class="mb-6">
+                    <div class="flex justify-between items-center mb-2 pb-2 border-b border-gray-200">
+                        <h4 class="font-bold text-gray-700 m-0 text-sm">Group 1 (Cấm tuyệt đối: Nhất, Duy nhất...)</h4>
+                        <button type="button" class="px-2.5 py-1 bg-green-500 hover:bg-green-600 text-white rounded text-xs font-medium transition-colors" onclick="addKeyword('group1')">
+                            <i class="fas fa-plus mr-1"></i> Thêm
+                        </button>
+                    </div>
+                    <div class="flex gap-2 mb-2">
+                        <input type="text" id="input-group1" onkeydown="if(event.key==='Enter'){event.preventDefault();addKeywordFromInput('group1');}" placeholder="Nhập nhanh từ khóa rồi nhấn Enter..." class="flex-1 px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div id="group1List" class="bg-white border border-gray-200 rounded-lg p-2 max-h-56 overflow-y-auto"></div>
+                </div>
+
+                <!-- Group 2A -->
+                <div class="mb-6">
+                    <div class="flex justify-between items-center mb-2 pb-2 border-b border-gray-200">
+                        <h4 class="font-bold text-gray-700 m-0 text-sm">Group 2A (Đã xác nhận vi phạm)</h4>
+                        <button type="button" class="px-2.5 py-1 bg-green-500 hover:bg-green-600 text-white rounded text-xs font-medium transition-colors" onclick="addKeyword('group2a')">
+                            <i class="fas fa-plus mr-1"></i> Thêm
+                        </button>
+                    </div>
+                    <div class="flex gap-2 mb-2">
+                        <input type="text" id="input-group2a" onkeydown="if(event.key==='Enter'){event.preventDefault();addKeywordFromInput('group2a');}" placeholder="Nhập nhanh từ khóa Group 2A rồi nhấn Enter..." class="flex-1 px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div id="group2aList" class="bg-white border border-gray-200 rounded-lg p-2 max-h-56 overflow-y-auto"></div>
+                </div>
+
+                <!-- Group 2B -->
+                <div>
+                    <div class="flex justify-between items-center mb-2 pb-2 border-b border-gray-200">
+                        <h4 class="font-bold text-gray-700 m-0 text-sm">Group 2B (Rủi ro nên tránh)</h4>
+                        <button type="button" class="px-2.5 py-1 bg-green-500 hover:bg-green-600 text-white rounded text-xs font-medium transition-colors" onclick="addKeyword('group2b')">
+                            <i class="fas fa-plus mr-1"></i> Thêm
+                        </button>
+                    </div>
+                    <div class="flex gap-2 mb-2">
+                        <input type="text" id="input-group2b" onkeydown="if(event.key==='Enter'){event.preventDefault();addKeywordFromInput('group2b');}" placeholder="Nhập nhanh từ khóa Group 2B rồi nhấn Enter..." class="flex-1 px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+                    <div id="group2bList" class="bg-white border border-gray-200 rounded-lg p-2 max-h-56 overflow-y-auto"></div>
+                </div>
+            </div>
+
+            <!-- Right: Whitelist -->
+            <div class="flex-1 flex flex-col bg-green-50/30 border border-green-100 rounded-xl p-5 overflow-y-auto">
+                <h3 class="text-lg font-bold text-gray-800 border-b-2 border-green-500 pb-2 mb-4 flex items-center gap-2">
+                    <i class="fas fa-check-circle text-green-500"></i> Từ khóa bỏ qua (Whitelist)
+                </h3>
+
+                <div class="flex-1 flex flex-col">
+                    <div class="flex justify-between items-center mb-2 pb-2 border-b border-gray-200">
+                        <h4 class="font-bold text-gray-700 m-0 text-sm">Whitelist (Cụm từ hợp lệ sẽ không báo lỗi)</h4>
+                        <button type="button" class="px-2.5 py-1 bg-green-500 hover:bg-green-600 text-white rounded text-xs font-medium transition-colors" onclick="addKeyword('whitelist')">
+                            <i class="fas fa-plus mr-1"></i> Thêm
+                        </button>
+                    </div>
+                    <div class="flex gap-2 mb-2">
+                        <input type="text" id="input-whitelist" onkeydown="if(event.key==='Enter'){event.preventDefault();addKeywordFromInput('whitelist');}" placeholder="VD: gần nhất, mới nhất... (nhấn Enter để thêm)" class="flex-1 px-3 py-1.5 text-xs border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500">
+                    </div>
+                    <div id="whitelistList" class="bg-white border border-gray-200 rounded-lg p-2 flex-1 min-h-[300px] overflow-y-auto"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: Address Keywords (locations + whitelist) -->
+        <div id="modalTab2" class="hidden p-5 overflow-y-auto flex-1 flex flex-col lg:flex-row gap-6">
+            <!-- Left: Address Pairs -->
+            <div class="flex-1 flex flex-col bg-red-50/30 border border-red-100 rounded-xl p-5 overflow-y-auto">
+                <h3 class="text-lg font-bold text-gray-800 border-b-2 border-red-500 pb-2 mb-4 flex items-center gap-2">
+                    <i class="fas fa-map-marker-alt text-red-500"></i> Địa chỉ cũ cần tìm & thay thế (Blacklist)
+                </h3>
+                <div class="flex justify-between items-center mb-2 pb-2 border-b border-gray-200">
+                    <h4 class="font-bold text-gray-700 m-0 text-sm">Cặp Địa chỉ cũ → Địa chỉ mới</h4>
+                    <button type="button" class="px-2.5 py-1 bg-green-500 hover:bg-green-600 text-white rounded text-xs font-medium transition-colors" onclick="addAddressPair()">
+                        <i class="fas fa-plus mr-1"></i> Thêm địa chỉ
+                    </button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-2">
+                    <input type="text" id="input-addr-old" placeholder="Địa chỉ cũ (VD: 284 Quang Trung)..." class="px-3 py-1.5 text-xs border border-gray-300 rounded-lg">
+                    <input type="text" id="input-addr-new" onkeydown="if(event.key==='Enter'){event.preventDefault();addAddressPairFromInput();}" placeholder="Địa chỉ thay thế (Enter để thêm)..." class="px-3 py-1.5 text-xs border border-gray-300 rounded-lg">
+                </div>
+                <div id="addressLocationsList" class="bg-white border border-gray-200 rounded-lg p-2 flex-1 min-h-[300px] overflow-y-auto"></div>
+            </div>
+
+            <!-- Right: Address Whitelist -->
+            <div class="flex-1 flex flex-col bg-green-50/30 border border-green-100 rounded-xl p-5 overflow-y-auto">
+                <h3 class="text-lg font-bold text-gray-800 border-b-2 border-green-500 pb-2 mb-4 flex items-center gap-2">
+                    <i class="fas fa-check-circle text-green-500"></i> Cụm địa chỉ bỏ qua (Whitelist)
+                </h3>
+                <div class="flex justify-between items-center mb-2 pb-2 border-b border-gray-200">
+                    <h4 class="font-bold text-gray-700 m-0 text-sm">Whitelist cho Bộ địa chỉ</h4>
+                    <button type="button" class="px-2.5 py-1 bg-green-500 hover:bg-green-600 text-white rounded text-xs font-medium transition-colors" onclick="addAddressWhitelist()">
+                        <i class="fas fa-plus mr-1"></i> Thêm
+                    </button>
+                </div>
+                <div class="flex gap-2 mb-2">
+                    <input type="text" id="input-addr-whitelist" onkeydown="if(event.key==='Enter'){event.preventDefault();addAddressWhitelistFromInput();}" placeholder="Nhập cụm từ ngoại lệ cho địa chỉ rồi nhấn Enter..." class="flex-1 px-3 py-1.5 text-xs border border-gray-300 rounded-lg">
+                </div>
+                <div id="addressWhitelistList" class="bg-white border border-gray-200 rounded-lg p-2 flex-1 min-h-[300px] overflow-y-auto"></div>
+            </div>
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="p-4 border-t border-gray-200 bg-gray-50 flex flex-wrap justify-between items-center gap-3 rounded-b-xl">
+            <span class="text-xs text-gray-500">
+                <i class="fas fa-info-circle mr-1 text-blue-500"></i> Bộ từ khóa gốc được đồng bộ trực tiếp với cả tính năng Quét ảnh.
+            </span>
+            <div class="flex gap-2">
+                <button type="button" id="btnSaveKeywords" onclick="saveKeywordsFn(false)" class="px-5 py-2 bg-gray-700 hover:bg-gray-800 text-white rounded-lg text-sm font-semibold transition-colors shadow-sm flex items-center gap-2">
+                    <i class="fas fa-save"></i> Lưu Thay Đổi
+                </button>
+                <button type="button" id="btnSaveAndRescan" onclick="saveKeywordsFn(true)" class="px-5 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-bold transition-colors shadow-sm flex items-center gap-2">
+                    <i class="fas fa-bolt"></i> Lưu & Quét lại ngay
+                </button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <script>
-    document.addEventListener("DOMContentLoaded", () => {
-        const currentParams = new URLSearchParams(window.location.search);
-        let url = '/api/scan-stats';
-        if (currentParams.toString()) {
-            url += '?' + currentParams.toString();
+    const INITIAL_RENDER_CAP = 150;
+
+    let eventSource = null;
+    let isScanning = false;
+    let isFinished = false;
+
+    // Cursor & progress state (supports pause / resume seamlessly)
+    let state = {
+        total: 0,
+        scanned: 0,
+        lastId: null,
+        errorArticleCount: 0,
+        errorContextCount: 0,
+        renderedCount: 0,
+        errorIds: [],
+        queuedArticles: [],
+        keywordCounts: {}
+    };
+
+    function escapeHtml(str) {
+        if (!str) return '';
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    // Safely render highlighted strings (<span class="highlight">...</span> and <br>) while escaping raw HTML chars
+    function formatHighlightedHtml(rawHtml) {
+        if (!rawHtml) return '';
+        const tokens = String(rawHtml).split(/(<span class="highlight">|<\/span>|<br\s*\/?>)/gi);
+        let out = '';
+        for (const token of tokens) {
+            const lower = token.toLowerCase();
+            if (lower === '<span class="highlight">') {
+                out += '<span class="bg-yellow-200 text-red-600 font-bold px-1 rounded">';
+            } else if (lower === '</span>') {
+                out += '</span>';
+            } else if (/^<br\s*\/?>$/i.test(token)) {
+                out += '<br>';
+            } else {
+                out += escapeHtml(token);
+            }
         }
-        
-        fetch(url)
+        return out;
+    }
+
+    function formatNumber(n) {
+        return Number(n || 0).toLocaleString('vi-VN');
+    }
+
+    function buildArticleCardHtml(article, stt) {
+        const titleFormatted = formatHighlightedHtml(article.title_html);
+        const contextBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200">${article.context_count} lỗi</span>`;
+
+        let sectionsHtml = '';
+
+        if (article.title_snippets && article.title_snippets.length > 0) {
+            const items = article.title_snippets.map(s => `
+                <li>
+                    <a href="${escapeHtml(article.url)}#:~:text=${escapeHtml(s.fragment)}" target="_blank" class="hover:text-blue-600 border-b border-dashed border-gray-300 pb-0.5" title="Click để xem chính xác vị trí vi phạm">
+                        ${formatHighlightedHtml(s.html)}
+                    </a>
+                </li>
+            `).join('');
+            sectionsHtml += `
+                <div>
+                    <strong class="text-sm text-gray-700 flex items-center gap-1.5 mb-2">
+                        <i class="fas fa-heading text-gray-400"></i> Lỗi trong Tiêu đề (Title):
+                    </strong>
+                    <ul class="list-disc pl-5 text-sm text-gray-600 space-y-1">${items}</ul>
+                </div>
+            `;
+        }
+
+        if (article.summary_snippets && article.summary_snippets.length > 0) {
+            const items = article.summary_snippets.map(s => `
+                <li>
+                    <a href="${escapeHtml(article.url)}#:~:text=${escapeHtml(s.fragment)}" target="_blank" class="hover:text-blue-600 border-b border-dashed border-gray-300 pb-0.5" title="Click để xem chính xác vị trí vi phạm">
+                        ${formatHighlightedHtml(s.html)}
+                    </a>
+                </li>
+            `).join('');
+            sectionsHtml += `
+                <div>
+                    <strong class="text-sm text-gray-700 flex items-center gap-1.5 mb-2">
+                        <i class="fas fa-align-left text-gray-400"></i> Lỗi trong Mô tả (Summary):
+                    </strong>
+                    <ul class="list-disc pl-5 text-sm text-gray-600 space-y-1">${items}</ul>
+                </div>
+            `;
+        }
+
+        if (article.content_snippets && article.content_snippets.length > 0) {
+            const items = article.content_snippets.map(s => `
+                <li>
+                    <a href="${escapeHtml(article.url)}#:~:text=${escapeHtml(s.fragment)}" target="_blank" class="hover:text-blue-600 border-b border-dashed border-gray-300 pb-0.5" title="Click để xem chính xác vị trí vi phạm">
+                        ${formatHighlightedHtml(s.html)}
+                    </a>
+                </li>
+            `).join('');
+            sectionsHtml += `
+                <div>
+                    <strong class="text-sm text-gray-700 flex items-center gap-1.5 mb-2">
+                        <i class="fas fa-file-alt text-gray-400"></i> Lỗi trong Nội dung (Content):
+                    </strong>
+                    <ul class="list-disc pl-5 text-sm text-gray-600 space-y-1">${items}</ul>
+                </div>
+            `;
+        }
+
+        return `
+            <div class="bg-white rounded-xl p-5 shadow-sm border-l-4 border-l-red-500 border-t border-b border-r border-gray-100 hover:shadow-md transition-shadow">
+                <div class="flex flex-col md:flex-row justify-between items-start gap-4">
+                    <div class="flex-1">
+                        <h3 class="text-lg font-semibold text-gray-900 leading-tight flex flex-wrap items-center gap-2">
+                            <span class="inline-flex items-center justify-center px-2.5 py-1 bg-red-600 text-white text-xs font-bold rounded shadow-sm">STT ${stt}</span>
+                            <span class="inline-block px-2 py-1 bg-blue-100 text-blue-800 text-xs font-semibold rounded">#${escapeHtml(article.id)}</span>
+                            ${contextBadge}
+                            <a href="${escapeHtml(article.url)}" target="_blank" class="hover:text-blue-600 transition-colors">
+                                ${titleFormatted}
+                            </a>
+                        </h3>
+                        <div class="text-xs text-gray-400 mt-2 flex items-center gap-4">
+                            <span><i class="far fa-calendar-alt mr-1"></i> ${escapeHtml(article.created_date)}</span>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2 flex-shrink-0">
+                        <a href="${escapeHtml(article.url)}" target="_blank" class="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded text-sm font-medium transition-colors">
+                            <i class="fas fa-eye mr-1"></i> View
+                        </a>
+                        <a href="${escapeHtml(article.editUrl)}" target="_blank" class="px-3 py-1.5 bg-orange-100 hover:bg-orange-200 text-orange-700 rounded text-sm font-medium transition-colors">
+                            <i class="fas fa-edit mr-1"></i> Edit
+                        </a>
+                    </div>
+                </div>
+
+                ${sectionsHtml ? `<div class="mt-4 pt-4 border-t border-gray-100 space-y-4">${sectionsHtml}</div>` : ''}
+            </div>
+        `;
+    }
+
+    function updateLoadMoreBanner() {
+        const wrap = document.getElementById('loadMoreWrap');
+        const info = document.getElementById('loadMoreInfo');
+        const remaining = state.queuedArticles.length;
+        if (remaining > 0) {
+            wrap.classList.remove('hidden');
+            info.innerText = `Đang hiển thị ${formatNumber(state.renderedCount)} / ${formatNumber(state.errorArticleCount)} bài lỗi (tạm ẩn ${formatNumber(remaining)} bài để tránh giật trình duyệt).`;
+        } else {
+            wrap.classList.add('hidden');
+        }
+    }
+
+    function renderQueuedArticles(count) {
+        if (state.queuedArticles.length === 0) return;
+        const slice = state.queuedArticles.splice(0, count);
+        let html = '';
+        for (const item of slice) {
+            html += buildArticleCardHtml(item.article, item.stt);
+            state.renderedCount++;
+        }
+        document.getElementById('articlesList').insertAdjacentHTML('beforeend', html);
+        updateLoadMoreBanner();
+    }
+
+    function updateStatsUI() {
+        document.getElementById('stat-articles').innerText = formatNumber(state.errorArticleCount);
+        document.getElementById('stat-contexts').innerText = formatNumber(state.errorContextCount);
+
+        const statIdsEl = document.getElementById('stat-ids');
+        const btnCopy = document.getElementById('btnCopyIds');
+        if (state.errorIds.length > 0) {
+            statIdsEl.innerText = state.errorIds.join(', ');
+            btnCopy.classList.remove('hidden');
+        } else {
+            statIdsEl.innerText = isFinished ? 'Không có lỗi nào.' : 'Chưa phát hiện bài lỗi nào.';
+            btnCopy.classList.add('hidden');
+        }
+    }
+
+    function updateProgressUI(scanned, total, currentArticleId, currentTitle, elapsedMs) {
+        const pct = total > 0 ? Math.min(100, Math.round((scanned / total) * 100)) : 0;
+        const bar = document.getElementById('scanProgressBar');
+        bar.style.width = pct + '%';
+
+        if (elapsedMs !== undefined) {
+            document.getElementById('scanElapsedText').innerText = (elapsedMs / 1000).toFixed(1) + 's';
+        }
+
+        const statusEl = document.getElementById('scanStatusText');
+        const currentEl = document.getElementById('scanCurrentArticle');
+
+        if (isFinished) {
+            bar.classList.remove('bg-blue-600', 'bg-amber-500');
+            bar.classList.add('bg-green-600');
+            bar.style.width = '100%';
+            statusEl.className = 'text-sm font-semibold text-green-700 flex items-center gap-2';
+            statusEl.innerHTML = `<i class="fas fa-check-circle text-green-600"></i> <span>Đã quét hoàn tất <strong>${formatNumber(scanned)} / ${formatNumber(total)}</strong> bài viết (100%)</span>`;
+            currentEl.innerText = `Hoàn thành kiểm tra. Phát hiện tổng cộng ${formatNumber(state.errorArticleCount)} bài lỗi (${formatNumber(state.errorContextCount)} ngữ cảnh).`;
+        } else if (isScanning) {
+            bar.classList.remove('bg-green-600', 'bg-amber-500');
+            bar.classList.add('bg-blue-600');
+            statusEl.className = 'text-sm font-semibold text-blue-800 flex items-center gap-2';
+            statusEl.innerHTML = `<i class="fas fa-circle-notch fa-spin text-blue-600"></i> <span>Đang quét tới bài <strong>${formatNumber(scanned)} / ${formatNumber(total || '?')}</strong> (${pct}%)</span>`;
+            if (currentArticleId) {
+                currentEl.innerText = `Vừa kiểm tra tới ID #${currentArticleId}${currentTitle ? ' — ' + currentTitle : ''}`;
+            }
+        }
+    }
+
+    function closeStream() {
+        if (eventSource) {
+            eventSource.close();
+            eventSource = null;
+        }
+        isScanning = false;
+    }
+
+    function resetStateAndUI() {
+        closeStream();
+        isFinished = false;
+        state = {
+            total: 0,
+            scanned: 0,
+            lastId: null,
+            errorArticleCount: 0,
+            errorContextCount: 0,
+            renderedCount: 0,
+            errorIds: [],
+            queuedArticles: [],
+            keywordCounts: {}
+        };
+
+        document.getElementById('articlesList').innerHTML = '';
+        document.getElementById('emptyState').classList.add('hidden');
+        document.getElementById('errorAlert').classList.add('hidden');
+        document.getElementById('loadMoreWrap').classList.add('hidden');
+
+        const bar = document.getElementById('scanProgressBar');
+        bar.style.width = '0%';
+        bar.className = 'bg-blue-600 h-3 rounded-full transition-all duration-200';
+
+        document.getElementById('scanElapsedText').innerText = '0.0s';
+        document.getElementById('scanStatusText').className = 'text-sm font-semibold text-blue-800 flex items-center gap-2';
+        document.getElementById('scanStatusText').innerHTML = `<i class="fas fa-circle-notch fa-spin text-blue-600"></i> <span>Đang kết nối và đếm tổng số bài viết...</span>`;
+        document.getElementById('scanCurrentArticle').innerText = 'Đang chuẩn bị dữ liệu...';
+
+        updateStatsUI();
+    }
+
+    function startStream(isResume = false) {
+        if (!isResume) {
+            resetStateAndUI();
+        } else {
+            closeStream();
+            document.getElementById('errorAlert').classList.add('hidden');
+        }
+
+        const table = document.getElementById('tableSelect').value;
+        const keywordSet = document.getElementById('keywordSet').value;
+
+        const params = new URLSearchParams({ table, keywordSet });
+        if (isResume && state.lastId !== null) {
+            params.set('lastId', String(state.lastId));
+            params.set('scanned', String(state.scanned));
+            if (state.total > 0) params.set('total', String(state.total));
+        }
+
+        isScanning = true;
+        document.getElementById('btnPause').classList.remove('hidden');
+        document.getElementById('btnResume').classList.add('hidden');
+
+        eventSource = new EventSource('/api/scan-stream?' + params.toString());
+
+        eventSource.addEventListener('start', (e) => {
+            const data = JSON.parse(e.data);
+            state.total = data.total || 0;
+            state.scanned = data.scanned || state.scanned;
+            updateProgressUI(state.scanned, state.total, state.lastId, '');
+        });
+
+        eventSource.addEventListener('error_found', (e) => {
+            const data = JSON.parse(e.data);
+            const articles = data.articles || [];
+            if (articles.length === 0) return;
+
+            let immediateHtml = '';
+
+            for (const article of articles) {
+                state.errorArticleCount++;
+                const stt = state.errorArticleCount;
+                state.errorContextCount += (article.context_count || 0);
+                state.errorIds.push(article.id);
+
+                // Cộng dồn tần suất từng từ khóa vi phạm
+                const allSnips = [
+                    ...(article.title_snippets || []),
+                    ...(article.summary_snippets || []),
+                    ...(article.content_snippets || [])
+                ];
+                for (const snip of allSnips) {
+                    if (snip && snip.keyword) {
+                        const k = snip.keyword.toLowerCase();
+                        state.keywordCounts[k] = (state.keywordCounts[k] || 0) + 1;
+                    }
+                }
+
+                if (state.renderedCount < INITIAL_RENDER_CAP && state.queuedArticles.length === 0) {
+                    immediateHtml += buildArticleCardHtml(article, stt);
+                    state.renderedCount++;
+                } else {
+                    state.queuedArticles.push({ article, stt });
+                }
+            }
+
+            if (immediateHtml) {
+                document.getElementById('articlesList').insertAdjacentHTML('beforeend', immediateHtml);
+            }
+
+            updateStatsUI();
+            updateLoadMoreBanner();
+        });
+
+        eventSource.addEventListener('progress', (e) => {
+            const data = JSON.parse(e.data);
+            state.scanned = data.scanned;
+            state.total = data.total;
+            state.lastId = data.lastId;
+            updateProgressUI(data.scanned, data.total, data.currentArticleId, data.currentTitle, data.elapsedMs);
+        });
+
+        eventSource.addEventListener('done', (e) => {
+            const data = JSON.parse(e.data);
+            closeStream();
+            isFinished = true;
+            state.scanned = data.scanned;
+            state.total = data.total;
+
+            document.getElementById('btnPause').classList.add('hidden');
+            document.getElementById('btnResume').classList.add('hidden');
+
+            updateProgressUI(state.scanned, state.total, null, '', data.elapsedMs);
+            updateStatsUI();
+
+            if (state.errorArticleCount === 0) {
+                const emptyEl = document.getElementById('emptyState');
+                const descEl = document.getElementById('emptyStateDesc');
+                emptyEl.classList.remove('hidden');
+                if (data.emptyRules) {
+                    descEl.innerText = 'Bộ từ khóa hiện tại đang trống (chưa có từ khóa cấm nào để quét).';
+                } else {
+                    descEl.innerText = `Tuyệt vời! Đã quét toàn bộ ${formatNumber(state.scanned)} bài viết và không phát hiện vi phạm nào.`;
+                }
+            }
+        });
+
+        eventSource.addEventListener('scan_error', (e) => {
+            let msg = 'Không thể truy vấn cơ sở dữ liệu.';
+            try {
+                const data = JSON.parse(e.data);
+                if (data && data.message) msg = data.message;
+            } catch (_) {}
+            handleScanError(msg);
+        });
+
+        eventSource.onerror = () => {
+            if (!isScanning || isFinished) return;
+            handleScanError('Mất kết nối tới Server hoặc Database bị timeout (hãy kiểm tra kết nối mạng / Firewall DB).');
+        };
+    }
+
+    function handleScanError(message) {
+        closeStream();
+        document.getElementById('btnPause').classList.add('hidden');
+        document.getElementById('btnResume').classList.remove('hidden');
+
+        const bar = document.getElementById('scanProgressBar');
+        bar.classList.remove('bg-blue-600');
+        bar.classList.add('bg-amber-500');
+
+        const statusEl = document.getElementById('scanStatusText');
+        statusEl.className = 'text-sm font-semibold text-red-600 flex items-center gap-2';
+        statusEl.innerHTML = `<i class="fas fa-exclamation-circle"></i> <span>Tạm dừng do lỗi kết nối tại bài ${formatNumber(state.scanned)} / ${formatNumber(state.total || '?')}</span>`;
+
+        document.getElementById('errorAlertMsg').innerText = message;
+        document.getElementById('errorAlert').classList.remove('hidden');
+    }
+
+    function pauseScan() {
+        if (!isScanning) return;
+        closeStream();
+        document.getElementById('btnPause').classList.add('hidden');
+        document.getElementById('btnResume').classList.remove('hidden');
+
+        const bar = document.getElementById('scanProgressBar');
+        bar.classList.remove('bg-blue-600');
+        bar.classList.add('bg-amber-500');
+
+        const statusEl = document.getElementById('scanStatusText');
+        const pct = state.total > 0 ? Math.min(100, Math.round((state.scanned / state.total) * 100)) : 0;
+        statusEl.className = 'text-sm font-semibold text-amber-700 flex items-center gap-2';
+        statusEl.innerHTML = `<i class="fas fa-pause-circle"></i> <span>Đã tạm dừng tại bài <strong>${formatNumber(state.scanned)} / ${formatNumber(state.total)}</strong> (${pct}%)</span>`;
+    }
+
+    function resumeScan() {
+        if (isFinished) {
+            startStream(false);
+        } else {
+            startStream(true);
+        }
+    }
+
+    function restartScanFromBeginning() {
+        startStream(false);
+    }
+
+    function onFilterChange() {
+        const table = document.getElementById('tableSelect').value;
+        const keywordSet = document.getElementById('keywordSet').value;
+
+        // Cập nhật URL trình duyệt & nút Xuất Excel mà không cần reload cả trang
+        const newUrl = `/?table=${encodeURIComponent(table)}&keywordSet=${encodeURIComponent(keywordSet)}`;
+        window.history.replaceState({}, '', newUrl);
+        document.getElementById('exportExcelLink').href = `/export?table=${encodeURIComponent(table)}&keywordSet=${encodeURIComponent(keywordSet)}`;
+
+        startStream(false);
+    }
+
+    function copyErrorIds() {
+        if (state.errorIds.length === 0) return;
+        const text = state.errorIds.join(', ');
+        navigator.clipboard.writeText(text).then(() => {
+            const btn = document.getElementById('btnCopyIds');
+            const oldHtml = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-check mr-1 text-green-600"></i> Đã copy!';
+            setTimeout(() => { btn.innerHTML = oldHtml; }, 1800);
+        });
+    }
+
+    // ================= KEYWORDS & WHITELIST MODAL LOGIC =================
+    let activeModalTab = '1';
+    let currentKeywordsData = { group1: [], group2a: [], group2b: [], whitelist: [] };
+    let currentAddressData = { locations: [], whitelist: [] };
+
+    const contentGroupLists = {
+        group1: () => document.getElementById('group1List'),
+        group2a: () => document.getElementById('group2aList'),
+        group2b: () => document.getElementById('group2bList'),
+        whitelist: () => document.getElementById('whitelistList')
+    };
+
+    function switchModalTab(tab) {
+        activeModalTab = tab;
+        const tab1 = document.getElementById('modalTab1');
+        const tab2 = document.getElementById('modalTab2');
+        const btn1 = document.getElementById('tabBtnSet1');
+        const btn2 = document.getElementById('tabBtnSet2');
+
+        if (tab === '2') {
+            tab1.classList.add('hidden');
+            tab2.classList.remove('hidden');
+            btn2.className = 'px-3 py-1.5 rounded-md text-xs font-semibold transition-colors bg-white text-blue-700 shadow-sm';
+            btn1.className = 'px-3 py-1.5 rounded-md text-xs font-semibold transition-colors text-gray-600 hover:text-gray-900';
+        } else {
+            tab2.classList.add('hidden');
+            tab1.classList.remove('hidden');
+            btn1.className = 'px-3 py-1.5 rounded-md text-xs font-semibold transition-colors bg-white text-blue-700 shadow-sm';
+            btn2.className = 'px-3 py-1.5 rounded-md text-xs font-semibold transition-colors text-gray-600 hover:text-gray-900';
+        }
+    }
+
+    function getLiveKeywordCount(kw) {
+        if (!kw) return 0;
+        const normalized = String(kw).trim().toLowerCase().replace(/\s+/g, ' ');
+        return state.keywordCounts[normalized] || 0;
+    }
+
+    function renderKeywordList(groupId) {
+        const container = contentGroupLists[groupId]();
+        if (!container) return;
+
+        const keywordArray = currentKeywordsData[groupId] || [];
+        if (keywordArray.length === 0) {
+            container.innerHTML = '<div class="text-xs text-gray-400 italic p-3 text-center">Chưa có từ khóa nào trong nhóm này.</div>';
+            return;
+        }
+
+        const isWhitelist = groupId === 'whitelist';
+        let html = '';
+        keywordArray.forEach((kw, index) => {
+            const liveCount = getLiveKeywordCount(kw);
+            const countBadge = !isWhitelist
+                ? `<span class="${liveCount > 0 ? 'bg-red-500 text-white' : 'bg-gray-200 text-gray-600'} rounded-full px-2 py-0.5 text-[10px] font-bold ml-1" title="Số lỗi phát hiện ở lần quét hiện tại">${liveCount}</span>`
+                : '';
+
+            html += `
+                <div class="border-b border-gray-100 border-dashed last:border-0 p-2">
+                    <div class="flex justify-between items-center gap-2">
+                        <span class="text-sm text-gray-800 break-words">${escapeHtml(kw)} ${countBadge}</span>
+                        <div class="flex items-center gap-1 flex-shrink-0">
+                            <button type="button" class="px-2 py-1 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded text-[10px] font-medium transition-colors" data-kw="${escapeHtml(kw)}" onclick="toggleContentKwStats(this, '${groupId}-${index}', '1', ${isWhitelist ? '1' : '0'})">Thống kê</button>
+                            <button type="button" class="text-gray-400 hover:text-blue-600 p-1 transition-colors" title="Sửa" onclick="editKeyword('${groupId}', ${index})"><i class="fas fa-edit"></i></button>
+                            <button type="button" class="text-gray-400 hover:text-red-600 p-1 transition-colors" title="Xóa" onclick="deleteKeyword('${groupId}', ${index})"><i class="fas fa-trash"></i></button>
+                        </div>
+                    </div>
+                    <div id="stats-container-${groupId}-${index}" class="hidden mt-2 p-3 bg-gray-50 border border-gray-200 rounded text-xs text-gray-700"></div>
+                </div>
+            `;
+        });
+        container.innerHTML = html;
+    }
+
+    function renderAddressLists() {
+        const locContainer = document.getElementById('addressLocationsList');
+        const wlContainer = document.getElementById('addressWhitelistList');
+
+        const pairs = currentAddressData.locations || [];
+        if (pairs.length === 0) {
+            locContainer.innerHTML = '<div class="text-xs text-gray-400 italic p-3 text-center">Chưa có cặp địa chỉ nào.</div>';
+        } else {
+            let locHtml = '';
+            pairs.forEach((pair, idx) => {
+                const liveCount = getLiveKeywordCount(pair.tuKhoa);
+                locHtml += `
+                    <div class="border-b border-gray-100 border-dashed last:border-0 p-2">
+                        <div class="flex justify-between items-center gap-2">
+                            <div class="text-sm text-gray-800 break-words">
+                                <span class="font-semibold text-red-700">${escapeHtml(pair.tuKhoa)}</span>
+                                <i class="fas fa-arrow-right text-gray-400 mx-1.5 text-xs"></i>
+                                <span class="text-green-700 font-medium">${escapeHtml(pair.thayThe || '(Xóa trống)')}</span>
+                                <span class="${liveCount > 0 ? 'bg-red-500 text-white' : 'bg-gray-200 text-gray-600'} rounded-full px-2 py-0.5 text-[10px] font-bold ml-1">${liveCount}</span>
+                            </div>
+                            <div class="flex items-center gap-1 flex-shrink-0">
+                                <button type="button" class="px-2 py-1 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded text-[10px] font-medium transition-colors" data-kw="${escapeHtml(pair.tuKhoa)}" onclick="toggleContentKwStats(this, 'addrloc-${idx}', '2', 0)">Thống kê</button>
+                                <button type="button" class="text-gray-400 hover:text-blue-600 p-1 transition-colors" title="Sửa" onclick="editAddressPair(${idx})"><i class="fas fa-edit"></i></button>
+                                <button type="button" class="text-gray-400 hover:text-red-600 p-1 transition-colors" title="Xóa" onclick="deleteAddressPair(${idx})"><i class="fas fa-trash"></i></button>
+                            </div>
+                        </div>
+                        <div id="stats-container-addrloc-${idx}" class="hidden mt-2 p-3 bg-gray-50 border border-gray-200 rounded text-xs text-gray-700"></div>
+                    </div>
+                `;
+            });
+            locContainer.innerHTML = locHtml;
+        }
+
+        const wl = currentAddressData.whitelist || [];
+        if (wl.length === 0) {
+            wlContainer.innerHTML = '<div class="text-xs text-gray-400 italic p-3 text-center">Chưa có cụm từ Whitelist nào cho địa chỉ.</div>';
+        } else {
+            let wlHtml = '';
+            wl.forEach((kw, idx) => {
+                wlHtml += `
+                    <div class="border-b border-gray-100 border-dashed last:border-0 p-2">
+                        <div class="flex justify-between items-center gap-2">
+                            <span class="text-sm text-gray-800 break-words">${escapeHtml(kw)}</span>
+                            <div class="flex items-center gap-1 flex-shrink-0">
+                                <button type="button" class="px-2 py-1 bg-blue-100 hover:bg-blue-200 text-blue-700 rounded text-[10px] font-medium transition-colors" data-kw="${escapeHtml(kw)}" onclick="toggleContentKwStats(this, 'addrwl-${idx}', '2', 1)">Thống kê</button>
+                                <button type="button" class="text-gray-400 hover:text-blue-600 p-1 transition-colors" title="Sửa" onclick="editAddressWhitelist(${idx})"><i class="fas fa-edit"></i></button>
+                                <button type="button" class="text-gray-400 hover:text-red-600 p-1 transition-colors" title="Xóa" onclick="deleteAddressWhitelist(${idx})"><i class="fas fa-trash"></i></button>
+                            </div>
+                        </div>
+                        <div id="stats-container-addrwl-${idx}" class="hidden mt-2 p-3 bg-gray-50 border border-gray-200 rounded text-xs text-gray-700"></div>
+                    </div>
+                `;
+            });
+            wlContainer.innerHTML = wlHtml;
+        }
+    }
+
+    function pushKeywordsToGroup(groupId, rawInput) {
+        if (!rawInput) return false;
+        const items = String(rawInput).split(/\n|,/).map(s => s.trim()).filter(Boolean);
+        if (items.length === 0) return false;
+        if (!Array.isArray(currentKeywordsData[groupId])) currentKeywordsData[groupId] = [];
+        for (const item of items) {
+            if (!currentKeywordsData[groupId].some(existing => existing.toLowerCase() === item.toLowerCase())) {
+                currentKeywordsData[groupId].push(item);
+            }
+        }
+        renderKeywordList(groupId);
+        return true;
+    }
+
+    function addKeywordFromInput(groupId) {
+        const input = document.getElementById(`input-${groupId}`);
+        if (input && pushKeywordsToGroup(groupId, input.value)) {
+            input.value = '';
+            input.focus();
+        }
+    }
+
+    function addKeyword(groupId) {
+        const input = document.getElementById(`input-${groupId}`);
+        if (input && input.value.trim() !== '') {
+            addKeywordFromInput(groupId);
+            return;
+        }
+        const kw = prompt('Nhập từ khóa mới (có thể ngăn cách nhiều từ bằng dấu phẩy):');
+        if (kw && kw.trim() !== '') {
+            pushKeywordsToGroup(groupId, kw);
+        }
+    }
+
+    function editKeyword(groupId, index) {
+        const currentKw = currentKeywordsData[groupId][index];
+        const newKw = prompt('Sửa từ khóa:', currentKw);
+        if (newKw !== null && newKw.trim() !== '') {
+            currentKeywordsData[groupId][index] = newKw.trim();
+            renderKeywordList(groupId);
+        }
+    }
+
+    function deleteKeyword(groupId, index) {
+        const kw = currentKeywordsData[groupId][index];
+        if (confirm(`Bạn có chắc muốn xóa từ khóa "${kw}"?`)) {
+            currentKeywordsData[groupId].splice(index, 1);
+            renderKeywordList(groupId);
+        }
+    }
+
+    // Address Tab CRUD
+    function addAddressPairFromInput() {
+        const oldEl = document.getElementById('input-addr-old');
+        const newEl = document.getElementById('input-addr-new');
+        const tuKhoa = (oldEl.value || '').trim();
+        const thayThe = (newEl.value || '').trim();
+        if (!tuKhoa) {
+            oldEl.focus();
+            return false;
+        }
+        currentAddressData.locations.push({ tuKhoa, thayThe });
+        oldEl.value = '';
+        newEl.value = '';
+        oldEl.focus();
+        renderAddressLists();
+        return true;
+    }
+
+    function addAddressPair() {
+        const oldEl = document.getElementById('input-addr-old');
+        if (oldEl && oldEl.value.trim() !== '') {
+            addAddressPairFromInput();
+            return;
+        }
+        const tuKhoa = prompt('Nhập địa chỉ cũ cần cấm / tìm kiếm:');
+        if (!tuKhoa || !tuKhoa.trim()) return;
+        const thayThe = prompt('Nhập địa chỉ mới thay thế (có thể để trống):', '') || '';
+        currentAddressData.locations.push({ tuKhoa: tuKhoa.trim(), thayThe: thayThe.trim() });
+        renderAddressLists();
+    }
+
+    function editAddressPair(idx) {
+        const item = currentAddressData.locations[idx];
+        const newOld = prompt('Sửa địa chỉ cũ:', item.tuKhoa);
+        if (newOld === null || !newOld.trim()) return;
+        const newRep = prompt('Sửa địa chỉ thay thế:', item.thayThe || '');
+        if (newRep === null) return;
+        currentAddressData.locations[idx] = { tuKhoa: newOld.trim(), thayThe: newRep.trim() };
+        renderAddressLists();
+    }
+
+    function deleteAddressPair(idx) {
+        const item = currentAddressData.locations[idx];
+        if (confirm(`Xóa địa chỉ "${item.tuKhoa}"?`)) {
+            currentAddressData.locations.splice(idx, 1);
+            renderAddressLists();
+        }
+    }
+
+    function addAddressWhitelistFromInput() {
+        const input = document.getElementById('input-addr-whitelist');
+        const val = (input.value || '').trim();
+        if (!val) return;
+        const items = val.split(/\n|,/).map(s => s.trim()).filter(Boolean);
+        for (const item of items) {
+            if (!currentAddressData.whitelist.some(x => x.toLowerCase() === item.toLowerCase())) {
+                currentAddressData.whitelist.push(item);
+            }
+        }
+        input.value = '';
+        input.focus();
+        renderAddressLists();
+    }
+
+    function addAddressWhitelist() {
+        const input = document.getElementById('input-addr-whitelist');
+        if (input && input.value.trim() !== '') {
+            addAddressWhitelistFromInput();
+            return;
+        }
+        const kw = prompt('Nhập cụm từ Whitelist cho bộ địa chỉ:');
+        if (kw && kw.trim() !== '') {
+            currentAddressData.whitelist.push(kw.trim());
+            renderAddressLists();
+        }
+    }
+
+    function editAddressWhitelist(idx) {
+        const cur = currentAddressData.whitelist[idx];
+        const next = prompt('Sửa cụm từ Whitelist:', cur);
+        if (next !== null && next.trim() !== '') {
+            currentAddressData.whitelist[idx] = next.trim();
+            renderAddressLists();
+        }
+    }
+
+    function deleteAddressWhitelist(idx) {
+        const cur = currentAddressData.whitelist[idx];
+        if (confirm(`Xóa "${cur}" khỏi Whitelist địa chỉ?`)) {
+            currentAddressData.whitelist.splice(idx, 1);
+            renderAddressLists();
+        }
+    }
+
+    function openKeywordsModal() {
+        const modal = document.getElementById('keywordsModal');
+        const table = document.getElementById('tableSelect').value;
+        const selectedSet = document.getElementById('keywordSet').value;
+
+        switchModalTab(selectedSet);
+        modal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+
+        fetch(`/api/keywords/all?source=content&table=${encodeURIComponent(table)}`)
             .then(res => res.json())
-            .then(data => {
-                if (data.error) {
-                    document.getElementById('stat-articles').innerHTML = `<span class="text-red-500">Lỗi tải dữ liệu</span>`;
-                    document.getElementById('stat-contexts').innerHTML = `<span class="text-red-500">Lỗi tải dữ liệu</span>`;
-                    document.getElementById('stat-ids').innerHTML = `Lỗi: ${data.error}`;
+            .then(resData => {
+                if (resData.success) {
+                    currentKeywordsData = {
+                        group1: resData.data.group1 || [],
+                        group2a: resData.data.group2a || [],
+                        group2b: resData.data.group2b || [],
+                        whitelist: resData.data.whitelist || []
+                    };
+                    currentAddressData = resData.addressData || { locations: [], whitelist: [] };
+                    Object.keys(contentGroupLists).forEach(renderKeywordList);
+                    renderAddressLists();
+                } else {
+                    alert('Lỗi khi tải bộ từ khóa: ' + resData.message);
+                }
+            })
+            .catch(err => alert('Lỗi kết nối: ' + err.message));
+    }
+
+    function closeKeywordsModalFn() {
+        document.getElementById('keywordsModal').classList.add('hidden');
+        document.body.style.overflow = '';
+    }
+
+    document.getElementById('keywordsModal').addEventListener('click', (e) => {
+        if (e.target.id === 'keywordsModal') {
+            closeKeywordsModalFn();
+        }
+    });
+
+    function saveKeywordsFn(shouldRescan) {
+        const btnSave = document.getElementById('btnSaveKeywords');
+        const btnSaveRescan = document.getElementById('btnSaveAndRescan');
+        btnSave.disabled = true;
+        btnSaveRescan.disabled = true;
+
+        const payload = activeModalTab === '2'
+            ? { setType: '2', data: currentAddressData }
+            : { setType: '1', data: currentKeywordsData };
+
+        fetch('/api/keywords/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        })
+            .then(res => res.json())
+            .then(resData => {
+                if (!resData.success) {
+                    alert('Lỗi khi lưu: ' + resData.message);
                     return;
                 }
-                document.getElementById('stat-articles').innerHTML = data.totalArticlesWithError;
-                document.getElementById('stat-contexts').innerHTML = data.totalContextsToFix;
-                document.getElementById('stat-ids').innerHTML = data.articleIds.length > 0 
-                    ? data.articleIds.join(', ') 
-                    : "Không có lỗi nào.";
+                if (activeModalTab === '2' && resData.addressData) {
+                    currentAddressData = resData.addressData;
+                    renderAddressLists();
+                } else if (resData.data) {
+                    currentKeywordsData = resData.data;
+                    Object.keys(contentGroupLists).forEach(renderKeywordList);
+                }
+
+                if (shouldRescan) {
+                    // Đồng bộ dropdown ngoài trang chính với bộ từ khóa vừa lưu và quét lại ngay
+                    const kwSelect = document.getElementById('keywordSet');
+                    if (kwSelect.value !== activeModalTab) {
+                        kwSelect.value = activeModalTab;
+                    }
+                    closeKeywordsModalFn();
+                    onFilterChange();
+                } else {
+                    alert('Đã lưu bộ từ khóa & Whitelist thành công!');
+                }
+            })
+            .catch(err => alert('Lỗi kết nối: ' + err.message))
+            .finally(() => {
+                btnSave.disabled = false;
+                btnSaveRescan.disabled = false;
+            });
+    }
+
+    function toggleContentKwStats(btnElement, containerId, kwSet, isWhitelistFlag) {
+        const keyword = btnElement.getAttribute('data-kw');
+        const container = document.getElementById(`stats-container-${containerId}`);
+        if (!container) return;
+
+        if (!container.classList.contains('hidden')) {
+            container.classList.add('hidden');
+            btnElement.innerText = 'Thống kê';
+            return;
+        }
+
+        const table = document.getElementById('tableSelect').value;
+        container.classList.remove('hidden');
+        btnElement.innerText = 'Đóng';
+        container.innerHTML = '<div class="text-center text-gray-500 py-1"><i class="fas fa-spinner fa-spin mr-1"></i> Đang quét thống kê trên bảng ' + escapeHtml(table) + '...</div>';
+
+        fetch(`/api/keywords/content-stats?keyword=${encodeURIComponent(keyword)}&table=${encodeURIComponent(table)}&keywordSet=${encodeURIComponent(kwSet)}&isWhitelist=${isWhitelistFlag}`)
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    renderContentStatsTree(container, data.stats);
+                } else {
+                    container.innerHTML = `<div class="text-red-500">Lỗi: ${escapeHtml(data.message)}</div>`;
+                }
             })
             .catch(err => {
-                document.getElementById('stat-articles').innerHTML = `<span class="text-red-500">Không kết nối được</span>`;
-                document.getElementById('stat-contexts').innerHTML = `<span class="text-red-500">Không kết nối được</span>`;
-                document.getElementById('stat-ids').innerHTML = `Lỗi mạng...`;
+                container.innerHTML = `<div class="text-red-500">Lỗi kết nối: ${escapeHtml(err.message)}</div>`;
             });
+    }
+
+    function renderContentStatsTree(container, stats) {
+        if (!stats || stats.total === 0) {
+            container.innerHTML = '<div class="text-green-600 font-semibold">Không có bài viết nào chứa từ khóa này.</div>';
+            return;
+        }
+
+        let html = `<div><strong class="text-gray-800">Tổng cộng: ${formatNumber(stats.total)} lần xuất hiện trên ${formatNumber(stats.totalArticles)} bài viết</strong></div>`;
+        html += `<div class="mt-2 space-y-2 border-l-2 border-gray-200 pl-3 max-h-52 overflow-y-auto">`;
+
+        for (const catAlias in stats.categories) {
+            const catData = stats.categories[catAlias];
+            html += `
+                <div>
+                    <span class="cursor-pointer text-orange-500 font-bold mr-1 hover:text-orange-600 select-none" onclick="toggleStatsTreeNode(this)">[+]</span>
+                    <strong class="text-gray-700">${escapeHtml(catAlias)} (${catData.articles.length} bài - ${catData.count} lỗi)</strong>
+                    <div class="hidden ml-4 mt-1.5 space-y-1.5 border-l-2 border-gray-100 pl-3 tree-children">
+            `;
+
+            catData.articles.forEach(art => {
+                html += `
+                    <div class="flex items-start justify-between gap-2">
+                        <span class="text-gray-600">
+                            <strong>#${escapeHtml(art.article_id)}</strong>:
+                            <a href="${escapeHtml(art.url)}" target="_blank" class="text-blue-600 hover:underline">${escapeHtml(art.title)}</a>
+                            <span class="text-red-600 font-semibold">(${art.matchCount})</span>
+                        </span>
+                        <a href="${escapeHtml(art.editUrl)}" target="_blank" class="text-orange-600 hover:underline flex-shrink-0">[Edit]</a>
+                    </div>
+                `;
+            });
+
+            html += `</div></div>`;
+        }
+
+        html += `</div>`;
+        container.innerHTML = html;
+    }
+
+    function toggleStatsTreeNode(el) {
+        const children = el.parentElement.querySelector('.tree-children');
+        if (!children) return;
+        if (children.classList.contains('hidden')) {
+            children.classList.remove('hidden');
+            el.innerText = '[-]';
+        } else {
+            children.classList.add('hidden');
+            el.innerText = '[+]';
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        startStream(false);
     });
 </script>

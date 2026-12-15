@@ -2,6 +2,38 @@ const pool = require('../config/database');
 const { getTableConfig } = require('../utils/linkHelper');
 
 class ArticleModel {
+    static async countArticles(tableParam) {
+        const { table, whereClause } = getTableConfig(tableParam);
+        const sql = `
+          SELECT COUNT(id) as total
+          FROM ${table}
+          WHERE ${whereClause}
+        `;
+        const [rows] = await pool.query(sql);
+        return { total: rows[0]?.total || 0, table };
+    }
+
+    static async getArticlesBatchByCursor(tableParam, lastId = null, limit = 150) {
+        const { table, whereClause } = getTableConfig(tableParam);
+        const params = [];
+        let cursorCondition = '';
+        if (lastId !== null && lastId !== undefined) {
+            cursorCondition = ' AND id < ?';
+            params.push(lastId);
+        }
+        params.push(limit);
+
+        const sql = `
+          SELECT id, title, summary, content, category_alias, alias, created_time
+          FROM ${table}
+          WHERE ${whereClause}${cursorCondition}
+          ORDER BY id DESC
+          LIMIT ?
+        `;
+        const [rows] = await pool.query(sql, params);
+        return { rows, table };
+    }
+
     static async getArticles(tableParam, limit, offset) {
         const { table, whereClause } = getTableConfig(tableParam);
         const sql = `

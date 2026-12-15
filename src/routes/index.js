@@ -11,6 +11,7 @@ const KeywordController = require('../controllers/KeywordController');
 const router = express.Router();
 
 router.get('/', ScanController.getIndex);
+router.get('/api/scan-stream', ScanController.streamScan);
 router.get('/api/scan-stats', ScanController.getScanStats);
 
 router.get('/preview', PreviewController.getPreview);
@@ -29,6 +30,7 @@ router.get('/scan-results', ScanResultController.getIndex);
 router.get('/api/keywords/all', KeywordController.getAllKeywords);
 router.post('/api/keywords/save', express.json(), KeywordController.saveKeywords);
 router.get('/api/keywords/stats', KeywordController.getKeywordStats);
+router.get('/api/keywords/content-stats', KeywordController.getContentKeywordStats);
 
 router.get('/live-check', LiveCheckController.getIndex);
 router.get('/api/live-check-stream', LiveCheckController.streamCheck);

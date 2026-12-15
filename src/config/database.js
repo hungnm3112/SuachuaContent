@@ -7,7 +7,9 @@ const dbConfig = {
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASS || '',
   database: process.env.DB_NAME || 'suachua_thang',
-  port: process.env.DB_PORT || 3306
+  port: Number(process.env.DB_PORT) || 3306,
+  connectTimeout: 10000,
+  compress: true
 };
 
 const pool = mysql.createPool(dbConfig);
